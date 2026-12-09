@@ -2,13 +2,13 @@
 'use strict';
 
 /**
- * Order-block retest backtest on Upstox 3-minute history (the timeframe live detection uses).
+ * Order-block retest backtest on Kite Connect 3-minute history (the timeframe live detection uses).
  *
  *   node --env-file-if-exists=.env scripts/backtest-ob.js [--days 90] [--symbols A,B] [--offline] [--json out.json]
  *
  * Candles are cached per symbol in data/backtest-cache/3m/ (git-ignored), so a rerun with
- * --offline needs no network. The universe defaults to the 218 F&O stocks from the running
- * dashboard (http://127.0.0.1:4600), else the symbols already cached.
+ * --offline needs no network. The universe defaults to the sector map (src/market/sectors.js),
+ * or the symbols already cached when --offline is set. Needs KITE_API_KEY / KITE_ACCESS_TOKEN.
  *
  * Read-only: it fetches market data and prints statistics. It never places or simulates orders
  * against a broker.
@@ -16,7 +16,8 @@
 
 const fs = require('fs');
 const path = require('path');
-const { UpstoxClient } = require('../src/upstox/client');
+const { KiteClient } = require('../src/kite/client');
+const { ALL_SYMBOLS } = require('../src/market/sectors');
 const { backtestDay, summarizeEvents, mean } = require('../src/engine/ob-backtest');
 
 const ROOT = path.join(__dirname, '..');
@@ -31,48 +32,30 @@ function arg(name, def) {
 }
 
 const istDate = ms => new Date(ms + IST_MS).toISOString().slice(0, 10);
-const sleep = ms => new Promise(r => setTimeout(r, ms));
 
 async function universe() {
   const list = arg('symbols');
   if (typeof list === 'string') return list.split(',').map(s => s.trim().toUpperCase()).filter(Boolean);
-  try {
-    const res = await fetch('http://127.0.0.1:4600/api/ob/live/snapshot?sector=ALL&side=ALL&sort=MAX_GAINS');
-    const j = await res.json();
-    if (Array.isArray(j.stocks) && j.stocks.length) return j.stocks.map(s => s.s);
-  } catch {
-    // dashboard not running
+  if (arg('offline') && fs.existsSync(CACHE_DIR)) {
+    return fs.readdirSync(CACHE_DIR).filter(f => f.endsWith('.json')).map(f => f.slice(0, -5));
   }
-  if (fs.existsSync(CACHE_DIR)) return fs.readdirSync(CACHE_DIR).filter(f => f.endsWith('.json')).map(f => f.slice(0, -5));
-  throw new Error('No symbol universe: start the dashboard, pass --symbols, or populate the cache first.');
+  return ALL_SYMBOLS;
 }
 
-async function fetchSymbol(up, sym, fromMs, toMs) {
+async function fetchSymbol(kite, tokens, sym, fromMs, toMs) {
   const file = path.join(CACHE_DIR, `${sym}.json`);
   if (fs.existsSync(file)) {
     const cached = JSON.parse(fs.readFileSync(file, 'utf8'));
     if (cached.from <= istDate(fromMs) && cached.to >= istDate(toMs)) return cached.candles;
   }
   if (arg('offline')) return fs.existsSync(file) ? JSON.parse(fs.readFileSync(file, 'utf8')).candles : null;
-  const key = up.getInstrumentKey(sym);
-  if (!key) return null;
+  const token = tokens.get(sym);
+  if (!token) return null;
   const all = [];
-  // minute candles: at most ~1 month per request
-  for (let end = toMs; end > fromMs; end -= 28 * 86400000) {
-    const start = Math.max(fromMs, end - 27 * 86400000);
-    const url = `/v3/historical-candle/${encodeURIComponent(key)}/minutes/3/${istDate(end)}/${istDate(start)}`;
-    for (let attempt = 0; ; attempt++) {
-      try {
-        const json = await up.apiRequest(url);
-        const c = up.normalizeRawCandles(json?.data?.candles) || [];
-        all.push(...c);
-        break;
-      } catch (err) {
-        if (attempt >= 3 || err.status === 401) throw err;
-        await sleep(1500 * (attempt + 1));
-      }
-    }
-    await sleep(120);
+  // Kite allows up to 100 days of 3-minute candles per request; the client throttles to <3 req/s
+  for (let end = toMs; end > fromMs; end -= 90 * 86400000) {
+    const start = Math.max(fromMs, end - 90 * 86400000);
+    all.push(...(await kite.historical(token, '3minute', start, end)));
   }
   const seen = new Set();
   const candles = all
@@ -150,10 +133,13 @@ async function main() {
   fs.mkdirSync(CACHE_DIR, { recursive: true });
 
   const symbols = await universe();
-  const up = new UpstoxClient();
+  const kite = new KiteClient();
+  const tokens = new Map();
   if (!arg('offline')) {
-    if (!up.isConnected()) throw new Error('Upstox is not connected (no token). Use --offline with a populated cache.');
-    await up.ensureInstruments();
+    if (!kite.hasCredentials()) throw new Error('KITE_API_KEY / KITE_ACCESS_TOKEN missing. Use --offline with a populated cache.');
+    for (const ins of await kite.instruments('NSE')) {
+      if (ins.segment === 'NSE' && ins.instrument_type === 'EQ') tokens.set(ins.tradingsymbol, ins.instrument_token);
+    }
   }
 
   const events = [];
@@ -166,10 +152,10 @@ async function main() {
       const sym = queue.shift();
       let candles = null;
       try {
-        candles = await fetchSymbol(up, sym, fromMs, toMs);
+        candles = await fetchSymbol(kite, tokens, sym, fromMs, toMs);
       } catch (err) {
-        if (err.status === 401) throw err;
-        process.stderr.write(`\n${sym}: ${err.message}`);
+        if (err.tokenError) throw err;
+        process.stderr.write(`\n${sym}: ${kite.redact(err.message)}`);
       }
       done += 1;
       process.stderr.write(`\r${done}/${symbols.length} symbols`);

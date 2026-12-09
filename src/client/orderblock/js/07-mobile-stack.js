@@ -804,7 +804,7 @@ function phTap(e, target) {
   if (cardStock && !cardStock._anchor) {
     if (e.metaKey) {
       if (typeof e.preventDefault === 'function') e.preventDefault();
-      openUpstoxStockTab(cardStock, card);
+      openKiteStockTab(cardStock, card);
       return;
     }
     if (!e._retried) copyStockCode(cardStock.s, card);

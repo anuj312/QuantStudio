@@ -9,8 +9,8 @@ const { evaluateConfluence, scoreAndRankUniverse } = require('../src/engine/flow
 const { detectOrderBlocks, locateActionableOB } = require('../src/engine/orderblocks');
 const { SignalEngine } = require('../src/engine/signals');
 const { FlowStore } = require('../src/store/db');
-const { UpstoxClient, normalizeBearerToken, decodeJwtClaims } = require('../src/upstox/client');
-const { TredyeFlowService, buildOrderBlockRealData, compareOrderBlockCandidates, computeSetupScore } = require('../src/index');
+const { FlowService, buildOrderBlockRealData, compareOrderBlockCandidates, computeSetupScore } = require('../src/index');
+const { KiteClient } = require('../src/kite/client');
 const { createDashboardServer } = require('../src/server/server');
 const { createSampleDataset, buildBullishOBCandles, buildBearishOBCandles } = require('../data/sample-fixture');
 
@@ -262,7 +262,7 @@ test('compareOrderBlockCandidates ranks MAX_GAINS strictly by % move and FLOW_SC
   assert.deepEqual(byFlowScore, ['ABCAPITAL', 'PAYTM', 'HDFCBANK', 'DATAPATTNS']);
 });
 
-test('evaluateConfluence computes depth imbalance from Upstox bid/ask depth arrays', () => {
+test('evaluateConfluence computes depth imbalance from Kite bid/ask depth arrays', () => {
   const res = evaluateConfluence({
     symbol: 'PAYTM',
     ltp: 1890,
@@ -310,63 +310,17 @@ test('computeSetupScore and SETUP_SCORE sort reward aligned OB proximity + stron
   assert.deepEqual(bySetup, ['ICICIBANK', 'ABCAPITAL']);
 });
 
-test('UpstoxClient.loadCachedInstruments invalidates v1 cache lacking exchangeToken and preserves v2', () => {
-  const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'tredye-upstox-cache-'));
+
+test('getOrderBlockFunnelSnapshot carries the Kite instrument token (et) for the chart link', async () => {
+  const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'kite-ob-et-'));
+  const svc = new FlowService({ demo: true, dryRun: true, dbPath: path.join(tmpDir, 'flow.db') });
   try {
-    const cacheFile = path.join(tmpDir, 'instruments.json');
-    const client = new UpstoxClient({});
-    client.instrumentsFile = cacheFile;
-
-    // Legacy v1 cache without exchangeToken should load fallback map but force refresh (instrumentsLoadedAt === 0)
-    fs.writeFileSync(
-      cacheFile,
-      JSON.stringify({
-        loadedAt: Date.now(),
-        entries: [{ sym: 'RELIANCE', key: 'NSE_EQ|INE002A01018', name: 'Reliance Industries', isin: 'INE002A01018', lotSize: 1 }],
-      })
-    );
-    assert.equal(client.loadCachedInstruments(), true);
-    assert.equal(client.instrumentsLoadedAt, 0);
-    assert.equal(client.instrumentBySymbol.get('RELIANCE')?.isin, 'INE002A01018');
-
-    // Version 2 cache with exchangeToken retains its loadedAt timestamp
-    const freshTs = Date.now();
-    fs.writeFileSync(
-      cacheFile,
-      JSON.stringify({
-        version: 2,
-        loadedAt: freshTs,
-        entries: [{ sym: 'RELIANCE', key: 'NSE_EQ|INE002A01018', exchangeToken: '2885', name: 'Reliance Industries', isin: 'INE002A01018', lotSize: 1 }],
-      })
-    );
-    assert.equal(client.loadCachedInstruments(), true);
-    assert.equal(client.instrumentsLoadedAt, freshTs);
-    assert.equal(client.instrumentBySymbol.get('RELIANCE')?.exchangeToken, '2885');
-  } finally {
-    fs.rmSync(tmpDir, { recursive: true, force: true });
-  }
-});
-
-test('getOrderBlockFunnelSnapshot includes Upstox exchangeToken (et) and isin on formatted stocks', async () => {
-  const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'tredye-ob-et-'));
-  const svc = new TredyeFlowService({ demo: true, dryRun: true, dbPath: path.join(tmpDir, 'flow.db') });
-  try {
-    // Prevent network fetches during offline unit test while injecting known instrument metadata
-    svc.upstox.accessToken = '';
-    svc.upstox.hasCredentials = () => false;
-    svc.upstox.instrumentBySymbol.set('RELIANCE', {
-      sym: 'RELIANCE',
-      key: 'NSE_EQ|INE002A01018',
-      exchangeToken: '2885',
-      name: 'Reliance Industries',
-      isin: 'INE002A01018',
-      lotSize: 1,
-    });
     svc.state.allRanked = [
       {
         symbol: 'RELIANCE',
         name: 'Reliance Industries',
         sector: 'ENERGY',
+        token: 738561,
         chgPct: 2.1,
         ltp: 2928.4,
         prevClose: 2868.2,
@@ -394,11 +348,10 @@ test('getOrderBlockFunnelSnapshot includes Upstox exchangeToken (et) and isin on
     const rel = snap.stocks.find(x => x.s === 'RELIANCE');
     const unmapped = snap.stocks.find(x => x.s === 'UNMAPPED');
     assert.ok(rel, 'Expected RELIANCE in funnel snapshot');
-    assert.equal(rel.et, '2885');
-    assert.equal(rel.isin, 'INE002A01018');
+    assert.equal(rel.et, 738561);
+    assert.equal('isin' in rel, false);
     assert.ok(unmapped, 'Expected UNMAPPED in funnel snapshot');
     assert.equal(unmapped.et, null);
-    assert.equal(unmapped.isin, null);
   } finally {
     svc.store.close();
     fs.rmSync(tmpDir, { recursive: true, force: true });
@@ -473,11 +426,9 @@ test('computeSetupScore rewards RETESTED_HELD OBs and excludes opposing-flow cre
 });
 
 test('getOrderBlockFunnelSnapshot keeps directional flowAgree and uncorrupted crash % moves', async () => {
-  const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'tredye-sort-snap-'));
-  const svc = new TredyeFlowService({ demo: true, dryRun: true, dbPath: path.join(tmpDir, 'flow.db') });
+  const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'kite-sort-snap-'));
+  const svc = new FlowService({ demo: true, dryRun: true, dbPath: path.join(tmpDir, 'flow.db') });
   try {
-    svc.upstox.accessToken = '';
-    svc.upstox.hasCredentials = () => false;
     svc.state.allRanked = [
       {
         symbol: 'ONGC',
@@ -553,43 +504,6 @@ test('getOrderBlockFunnelSnapshot keeps directional flowAgree and uncorrupted cr
   }
 });
 
-test('TredyeClient normalizes BUILDUP strings from flow.json feed', async () => {
-  const { TredyeClient } = require('../src/tredye/client');
-  const origFetch = global.fetch;
-  try {
-    global.fetch = async url => {
-      if (String(url).includes('orderflow.json')) {
-        return {
-          ok: true,
-          json: async () => ({
-            stocks: [
-              { symbol: 'POWERINDIA', buy_pct: 64, tv: 100 },
-              { symbol: 'POWERGRID', buy_pct: 36, tv: 90 },
-            ],
-          }),
-        };
-      }
-      return {
-        ok: true,
-        json: async () => ({
-          stocks: [
-            { s: 'POWERINDIA', fo: true, g: 'CAP GOODS', f: 1400, bu: 'LONG BUILDUP', doi: 4.5, rv: 2.1 },
-            { s: 'POWERGRID', fo: true, g: 'POWER', f: -1200, bu: 'SHORT BUILDUP', doi: 3.1, rv: 1.8 },
-          ],
-        }),
-      };
-    };
-
-    const client = new TredyeClient({ cookie: 'session=ok' });
-    const data = await client.fetchOrderFlow();
-    const pIndia = data.stocks.find(s => s.symbol === 'POWERINDIA');
-    const pGrid = data.stocks.find(s => s.symbol === 'POWERGRID');
-    assert.equal(pIndia.buildup, 'LONG BUILD-UP');
-    assert.equal(pGrid.buildup, 'SHORT BUILD-UP');
-  } finally {
-    global.fetch = origFetch;
-  }
-});
 
 test('orderblock.html handles 0-bull sectors, pure BULL/BEAR side filters, and BUILDUP OI sign without crashing', () => {
   const vm = require('node:vm');
@@ -1028,245 +942,88 @@ test('orderblock.html preserves hover brush and inspector across fetch/rerender 
   assert.equal(inspector.classList.contains('on'), false);
 });
 
-function buildTestJwt(payload) {
-  const b64url = obj => Buffer.from(JSON.stringify(obj), 'utf8').toString('base64url');
-  return `${b64url({ alg: 'HS256', typ: 'JWT' })}.${b64url(payload)}.sig`;
-}
-
-test('UpstoxClient classifies JWT lifetimes, strips Bearer prefix, and reports expired tokens honestly', () => {
-  const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'upstox-jwt-'));
-  try {
-    const tokenFile = path.join(tmpDir, 'token.json');
-    const instFile = path.join(tmpDir, 'instruments.json');
-    const nowSec = Math.floor(Date.now() / 1000);
-
-    const dailyExpiredJwt = buildTestJwt({ iat: nowSec - 72000, exp: nowSec - 3600, sub: 'USER1' });
-    assert.equal(normalizeBearerToken(`  Bearer  ${dailyExpiredJwt} `), dailyExpiredJwt);
-    const claims = decodeJwtClaims(dailyExpiredJwt);
-    assert.equal(claims.sub, 'USER1');
-
-    const c1 = new UpstoxClient({
-      apiKey: 'test-key-1234',
-      apiSecret: 'secret-1234',
-      tokenFile,
-      instrumentsFile: instFile,
-      accessToken: `Bearer ${dailyExpiredJwt}`,
-    });
-    assert.equal(c1.isTokenExpired(), true);
-    assert.equal(c1.isConnected(), false);
-    const st1 = c1.getStatus();
-    assert.equal(st1.connected, false);
-    assert.equal(st1.hasToken, true);
-    assert.equal(st1.tokenExpired, true);
-    assert.equal(st1.tokenType, 'daily_oauth');
-
-    const dailyValidJwt = buildTestJwt({ iat: nowSec - 1800, exp: nowSec + 14400, sub: 'USER1' });
-    c1.updateConfig({ accessToken: dailyValidJwt });
-    assert.equal(c1.isTokenExpired(), false);
-    assert.equal(c1.isConnected(), true);
-    assert.equal(c1.getStatus().tokenType, 'daily_oauth');
-
-    const analyticsJwt = buildTestJwt({
-      iat: nowSec,
-      exp: nowSec + 365 * 86400,
-      sub: 'ANALYTICS1',
-    });
-    c1.updateConfig({ accessToken: `Bearer ${analyticsJwt}` });
-    assert.equal(c1.accessToken, analyticsJwt);
-    assert.equal(c1.isConnected(), true);
-    const stAnalytics = c1.getStatus();
-    assert.equal(stAnalytics.tokenType, 'analytics');
-    assert.ok(stAnalytics.expiresInDays >= 364);
-
-    // Non-JWT opaque tokens must still be supported gracefully
-    c1.updateConfig({ accessToken: 'opaque-test-token-value' });
-    assert.equal(c1.isTokenExpired(), false);
-    assert.equal(c1.isConnected(), true);
-    assert.equal(c1.getStatus().tokenType, 'manual');
-  } finally {
-    fs.rmSync(tmpDir, { recursive: true, force: true });
-  }
-});
-
-test('UpstoxClient verifyAccessToken uses read-only quotes endpoint and apiRequest handles extended_token fallback', async () => {
-  const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'upstox-verify-'));
-  const origFetch = global.fetch;
-  const calls = [];
-  try {
-    const tokenFile = path.join(tmpDir, 'token.json');
-    const instFile = path.join(tmpDir, 'instruments.json');
-    const nowSec = Math.floor(Date.now() / 1000);
-    const expiredJwt = buildTestJwt({ iat: nowSec - 72000, exp: nowSec - 60 });
-    const analyticsJwt = buildTestJwt({ iat: nowSec, exp: nowSec + 365 * 86400 });
-    const extendedJwt = buildTestJwt({ iat: nowSec, exp: nowSec + 7 * 86400 });
-
-    global.fetch = async (url, init = {}) => {
-      calls.push({ url: String(url), auth: init.headers?.Authorization || '' });
-      if (String(url).includes('/v2/login/authorization/token')) {
-        return {
-          ok: true,
-          status: 200,
-          json: async () => ({
-            access_token: expiredJwt,
-            extended_token: extendedJwt,
-            user_id: 'U1',
-            user_name: 'Trader',
-          }),
-        };
-      }
-      if (init.headers?.Authorization === `Bearer ${analyticsJwt}`) {
-        return { ok: true, status: 200, json: async () => ({ status: 'success', data: {} }) };
-      }
-      if (init.headers?.Authorization === `Bearer ${extendedJwt}`) {
-        if (String(url).includes('/trigger-block')) {
-          return {
-            ok: false,
-            status: 403,
-            json: async () => ({ errors: [{ errorCode: 'UDAPI100067', message: 'Extended token disabled' }] }),
-          };
-        }
-        return { ok: true, status: 200, json: async () => ({ status: 'success', data: { ok: 1 } }) };
-      }
-      return {
-        ok: false,
-        status: 401,
-        json: async () => ({ errors: [{ message: 'Invalid token used to access API' }] }),
-      };
-    };
-
-    const client = new UpstoxClient({
-      apiKey: 'api-key-12345',
-      apiSecret: 'api-secret-67890',
-      redirectUri: 'http://localhost:4600/api/upstox/callback',
-      tokenFile,
-      instrumentsFile: instFile,
-      accessToken: '',
-    });
-
-    await assert.rejects(
-      () => client.verifyAccessToken(expiredJwt),
-      err => err.status === 400 && /expired/i.test(err.message)
-    );
-    assert.equal(calls.length, 0, 'expired JWT must fail locally before hitting Upstox');
-
-    await assert.rejects(
-      () => client.verifyAccessToken('invalid-token-string'),
-      err => err.status === 401
-    );
-
-    const verified = await client.verifyAccessToken(`Bearer ${analyticsJwt}`);
-    assert.equal(verified.ok, true);
-    assert.equal(verified.token, analyticsJwt);
-    const quoteCall = calls.at(-1);
-    assert.ok(quoteCall.url.includes('/v2/market-quote/quotes?instrument_key=NSE_EQ%7CINE002A01018'));
-    assert.ok(!quoteCall.url.includes('/v2/user/profile'));
-
-    await client.exchangeCode('auth-code-123');
-    assert.equal(client.extendedToken, extendedJwt);
-
-    // Primary expired -> promotes extendedToken on 200
-    const resOk = await client.apiRequest('/v2/market-quote/quotes?instrument_key=NSE_EQ%7CINE002A01018');
-    assert.equal(resOk.data.ok, 1);
-    assert.equal(client.accessToken, extendedJwt);
-    assert.equal(client.tokenSource, 'extended');
-
-    // Primary rejected & extended blocked on UDAPI100067 -> sets authFailed cleanly without retry loop
-    client.accessToken = expiredJwt;
-    client.extendedToken = extendedJwt;
-    client.extendedTokenBlocked = false;
-    await assert.rejects(() => client.apiRequest('/trigger-block'), err => err.status === 401);
-    assert.equal(client.extendedTokenBlocked, true);
-    assert.equal(client.authFailed, true);
-    assert.equal(client.isConnected(), false);
-  } finally {
-    global.fetch = origFetch;
-    fs.rmSync(tmpDir, { recursive: true, force: true });
-  }
-});
-
-test('POST /api/upstox/token verifies and saves 1-Year Analytics Token into isolated env', async () => {
-  const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'upstox-server-'));
-  const origFetch = global.fetch;
+test('POST /api/kite/token verifies with Kite, saves to an isolated .env and never echoes the token', async () => {
+  const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'kite-server-'));
   let server;
   let svc;
   try {
-    const nowSec = Math.floor(Date.now() / 1000);
-    const analyticsJwt = buildTestJwt({ iat: nowSec, exp: nowSec + 365 * 86400, sub: 'A1' });
     const envPath = path.join(tmpDir, '.env');
-
-    global.fetch = async (url, init = {}) => {
-      const sUrl = String(url);
-      if (sUrl.startsWith('http://127.0.0.1:')) return origFetch(url, init);
-      if (init.headers?.Authorization === `Bearer ${analyticsJwt}`) {
-        return { ok: true, status: 200, json: async () => ({ status: 'success', data: {} }) };
+    const calls = [];
+    const fakeFetch = async (url, init = {}) => {
+      calls.push({ url: String(url), headers: init.headers || {} });
+      const auth = init.headers?.Authorization || '';
+      if (String(url).endsWith('/user/profile') && auth === 'token kiteapikey1:good-token-1234') {
+        return { ok: true, status: 200, json: async () => ({ status: 'success', data: { user_id: 'AB1234', user_name: 'Trader' } }) };
       }
       return {
         ok: false,
-        status: 401,
-        json: async () => ({ errors: [{ message: 'Invalid token used to access API' }] }),
+        status: 403,
+        json: async () => ({ status: 'error', error_type: 'TokenException', message: 'Incorrect api_key or access_token.' }),
       };
     };
 
-    svc = new TredyeFlowService({
+    svc = new FlowService({
       demo: true,
       dryRun: true,
       dbPath: path.join(tmpDir, 'flow.sqlite'),
       envPath,
-      upstox: {
-        apiKey: 'demo-key-1234',
-        apiSecret: 'demo-secret-1234',
-        tokenFile: path.join(tmpDir, 'upstox-token.json'),
-        instrumentsFile: path.join(tmpDir, 'upstox-instruments.json'),
-        accessToken: '',
-        extendedToken: '',
-      },
+      kiteClient: new KiteClient({ apiKey: '', accessToken: '', apiSecret: '', fetchImpl: fakeFetch }),
     });
     const created = createDashboardServer(svc);
     server = created.server;
     await new Promise(resolve => server.listen(0, '127.0.0.1', resolve));
-    const port = server.address().port;
-    const base = `http://127.0.0.1:${port}`;
+    const base = 'http://127.0.0.1:' + server.address().port;
+    const post = (p, body) =>
+      fetch(base + p, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
 
-    const badEmpty = await origFetch(`${base}/api/upstox/token`, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ token: '   ' }),
-    });
-    assert.equal(badEmpty.status, 400);
+    // no API key configured yet
+    const noKey = await post('/api/kite/token', { accessToken: 'good-token-1234' });
+    assert.equal(noKey.status, 400);
 
-    const badToken = await origFetch(`${base}/api/upstox/token`, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ token: 'bad-token-value-123456' }),
-    });
-    assert.equal(badToken.status, 401);
-    const badJson = await badToken.json();
+    const bad = await post('/api/kite/token', { apiKey: 'kiteapikey1', accessToken: 'bad-token-1234' });
+    assert.equal(bad.status, 401);
+    const badJson = await bad.json();
     assert.equal(badJson.ok, false);
+    assert.ok(!JSON.stringify(badJson).includes('bad-token-1234'), 'error must not echo the token');
+    assert.equal(fs.existsSync(envPath), false, 'nothing saved for a rejected token');
 
-    const goodRes = await origFetch(`${base}/api/upstox/token`, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ token: `Bearer ${analyticsJwt}` }),
-    });
-    assert.equal(goodRes.status, 200);
-    const goodJson = await goodRes.json();
+    const good = await post('/api/kite/token', { apiKey: 'kiteapikey1', accessToken: 'good-token-1234' });
+    assert.equal(good.status, 200);
+    const goodText = await good.text();
+    assert.ok(!goodText.includes('good-token-1234'), 'response must not echo the token');
+    const goodJson = JSON.parse(goodText);
     assert.equal(goodJson.ok, true);
-    assert.equal(goodJson.status.connected, true);
-    assert.equal(goodJson.status.tokenType, 'analytics');
-    assert.ok(fs.readFileSync(envPath, 'utf8').includes(`UPSTOX_ACCESS_TOKEN=${analyticsJwt}`));
+    assert.equal(goodJson.user.userName, 'Trader');
+    const profileCall = calls.find(c => c.url.endsWith('/user/profile') && c.headers.Authorization.includes('good-token'));
+    assert.equal(profileCall.headers['X-Kite-Version'], '3');
+    const env = fs.readFileSync(envPath, 'utf8');
+    assert.match(env, /^KITE_API_KEY=kiteapikey1$/m);
+    assert.match(env, /^KITE_ACCESS_TOKEN=good-token-1234$/m);
+    assert.match(env, /^MARKET_MODE=kite$/m);
+    assert.equal(svc.kite.hasCredentials(), true);
 
-    const settingsHtml = await (await origFetch(`${base}/app/settings`)).text();
-    assert.ok(settingsHtml.includes('id="upstoxTokenForm"'));
-    assert.ok(settingsHtml.includes('id="upstoxOAuthDetails"'));
+    // browser login needs KITE_API_SECRET
+    const login = await fetch(base + '/api/kite/login', { redirect: 'manual' });
+    assert.equal(login.status, 400);
+
+    const dis = await post('/api/kite/disconnect', {});
+    assert.equal(dis.status, 200);
+    const env2 = fs.readFileSync(envPath, 'utf8');
+    assert.match(env2, /^KITE_ACCESS_TOKEN=$/m);
+    assert.match(env2, /^MARKET_MODE=demo$/m);
+
+    const settingsHtml = await (await fetch(base + '/app/settings')).text();
+    assert.ok(settingsHtml.includes('id="kiteTokenForm"'));
+    assert.ok(settingsHtml.includes('id="kiteLoginDetails"'));
+    assert.ok(!/upstox/i.test(settingsHtml));
   } finally {
-    global.fetch = origFetch;
     if (server) await new Promise(resolve => server.close(resolve));
     if (svc?.store) svc.store.close();
     fs.rmSync(tmpDir, { recursive: true, force: true });
   }
 });
 
-test('settings.js resets token validation state cleanly after saving 1-Year Analytics Token without triggering red error', async () => {
+test('settings.js resets token validation state cleanly after saving a Kite access token without triggering red error', async () => {
   const vm = require('node:vm');
   const scriptSrc = fs.readFileSync(path.join(__dirname, '..', 'src', 'client', 'settings', 'settings-controller.js'), 'utf8');
 
@@ -1335,14 +1092,14 @@ test('settings.js resets token validation state cleanly after saving 1-Year Anal
       querySelectorAll: () => [],
       querySelector(sel) {
         if (sel === ':invalid' && !this.validity.valid) return this;
-        if (sel === ':invalid' && id === 'upstoxTokenForm') {
-          const inp = elements.get('upstoxAnalyticsToken');
+        if (sel === ':invalid' && id === 'kiteTokenForm') {
+          const inp = elements.get('kiteAccessToken');
           return inp && !inp.validity.valid ? inp : null;
         }
         return null;
       },
       checkValidity() {
-        if (id === 'upstoxTokenForm') return elements.get('upstoxAnalyticsToken').checkValidity();
+        if (id === 'kiteTokenForm') return elements.get('kiteAccessToken').checkValidity();
         return this.validity.valid;
       },
       get validity() {
@@ -1356,28 +1113,28 @@ test('settings.js resets token validation state cleanly after saving 1-Year Anal
     return node;
   };
 
-  const section = makeNode('upstoxSection', 'section');
-  const badge = makeNode('upstoxStatusBadge', 'span');
-  const meta = makeNode('upstoxTokenMeta', 'p');
-  const tokenInput = makeNode('upstoxAnalyticsToken', 'input', { minLength: 20, required: true });
-  tokenInput.dataset.error = 'upstoxTokenError';
-  tokenInput.setAttribute('aria-describedby', 'upstoxTokenHelp');
-  const toggleBtn = makeNode('toggleAnalyticsBtn', 'button');
-  const reqStar = makeNode('analyticsReqStar', 'span');
-  const tokenError = makeNode('upstoxTokenError', 'div');
-  const tokenStatus = makeNode('upstoxTokenStatusMsg', 'div');
-  const saveBtn = makeNode('upstoxSaveTokenBtn', 'button');
-  const disBtn = makeNode('upstoxDisconnectBtn', 'button');
-  const tokenForm = makeNode('upstoxTokenForm', 'form');
+  const section = makeNode('kiteSection', 'section');
+  const badge = makeNode('kiteStatusBadge', 'span');
+  const meta = makeNode('kiteMeta', 'p');
+  const tokenInput = makeNode('kiteAccessToken', 'input', { minLength: 8, required: true });
+  tokenInput.dataset.error = 'kiteTokenError';
+  tokenInput.setAttribute('aria-describedby', 'kiteTokenHelp');
+  const toggleBtn = makeNode('toggleKiteTokenBtn', 'button');
+  const reqStar = makeNode('kiteTokenReqStar', 'span');
+  const tokenError = makeNode('kiteTokenError', 'div');
+  const tokenStatus = makeNode('kiteStatusMsg', 'div');
+  const saveBtn = makeNode('kiteSaveBtn', 'button');
+  const disBtn = makeNode('kiteDisconnectBtn', 'button');
+  const tokenForm = makeNode('kiteTokenForm', 'form');
   tokenForm.reset = () => {
     tokenInput.value = '';
     tokenInput.interacted = false;
   };
-  makeNode('upstoxRedirectCode', 'code');
-  makeNode('oauthKeysSummaryPill', 'span');
-  makeNode('upstoxConnectBtn', 'button');
+  makeNode('kiteRedirectCode', 'code');
+  makeNode('kiteLoginPill', 'span');
+  makeNode('kiteLoginBtn', 'button');
 
-  let statePayload = { upstox: { configured: true, connected: false, hasToken: false, tokenType: 'none' }, config: {} };
+  let statePayload = { sourceMode: 'DEMO', kite: { hasApiKey: true, active: false, connected: false, hasToken: false }, config: {} };
   const fetchCalls = [];
   const ctx = vm.createContext({
     document: {
@@ -1399,12 +1156,13 @@ test('settings.js resets token validation state cleanly after saving 1-Year Anal
     fetch: async (url, init) => {
       fetchCalls.push({ url, init });
       if (url === '/api/state') return { ok: true, json: async () => statePayload };
-      if (url === '/api/upstox/token') {
+      if (url === '/api/kite/token') {
         statePayload = {
-          upstox: { configured: true, connected: true, hasToken: true, tokenType: 'analytics', expiresInDays: 365 },
+          sourceMode: 'KITE_LIVE',
+          kite: { hasApiKey: true, active: true, connected: true, hasToken: true, wsConnected: true },
           config: {},
         };
-        return { ok: true, json: async () => ({ ok: true, status: statePayload.upstox }) };
+        return { ok: true, json: async () => ({ ok: true, user: { userName: 'Trader' }, status: statePayload.kite }) };
       }
       return { ok: true, json: async () => ({}) };
     },
@@ -1412,10 +1170,10 @@ test('settings.js resets token validation state cleanly after saving 1-Year Anal
   vm.runInContext(scriptSrc, ctx);
   await new Promise(r => setImmediate(r));
 
-  // Toggle Show -> paste valid 1-Year Analytics Token -> submit
+  // Toggle Show -> paste a valid access token -> submit
   await toggleBtn.dispatchEvent({ type: 'click' });
   assert.equal(tokenInput.type, 'text');
-  tokenInput.value = 'valid-analytics-token-over-20-characters-long';
+  tokenInput.value = 'valid-kite-access-token';
   tokenInput.interacted = true;
   await tokenForm.dispatchEvent({ type: 'submit' });
   await new Promise(r => setImmediate(r));
@@ -1426,17 +1184,17 @@ test('settings.js resets token validation state cleanly after saving 1-Year Anal
   assert.equal(tokenInput.type, 'password');
   assert.equal(toggleBtn.getAttribute('aria-pressed'), 'false');
   assert.equal(tokenInput.getAttribute('aria-invalid'), 'false');
-  assert.equal(tokenInput.getAttribute('aria-describedby'), 'upstoxTokenHelp');
+  assert.equal(tokenInput.getAttribute('aria-describedby'), 'kiteTokenHelp');
   assert.equal(tokenInput.matches(':user-invalid'), false);
   assert.ok(tokenStatus.className.includes('ok'));
 
-  // Clicking Save 1-Year Token again while input is empty must trigger validation cleanly
+  // Clicking Verify & Save again while the input is empty must trigger validation cleanly
   const beforeEmptyCalls = fetchCalls.length;
   await tokenForm.dispatchEvent({ type: 'submit' });
   assert.equal(fetchCalls.length, beforeEmptyCalls);
   assert.equal(tokenInput.required, true);
   assert.equal(tokenInput.getAttribute('aria-invalid'), 'true');
-  assert.equal(tokenInput.getAttribute('aria-describedby'), 'upstoxTokenHelp upstoxTokenError');
+  assert.equal(tokenInput.getAttribute('aria-describedby'), 'kiteTokenHelp kiteTokenError');
   assert.equal(tokenInput.focused, true);
 
   assert.ok(badge && meta && tokenError && saveBtn && disBtn && section);
@@ -2031,7 +1789,7 @@ test('NSE market status countdown and Settings Play/Pause FX controls work accur
     setTimeout,
     clearTimeout,
     setInterval() {},
-    fetch: async () => ({ ok: true, json: async () => ({ upstox: {}, config: {} }) }),
+    fetch: async () => ({ ok: true, json: async () => ({ kite: {}, config: {} }) }),
   });
   ctx.window = ctx;
   ctx.globalThis = ctx;

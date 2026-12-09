@@ -874,7 +874,7 @@ body.rail-expanded .ob-top-bar {
   }
 }
 
-/* ================= CLICK TO COPY & CMD+CLICK UPSTOX FEEDBACK ================= */
+/* ================= CLICK TO COPY & CMD+CLICK KITE FEEDBACK ================= */
 .tile[data-copied="1"], .ticket[data-copied="1"], .anom[data-copied="1"] {
   outline: 2px solid #19E58C !important;
   outline-offset: 1px;

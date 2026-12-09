@@ -542,3 +542,8 @@ fieldset.rule-group {
   border: 0 !important;
   white-space: nowrap !important;
 }
+
+/* the [hidden] attribute must win over .btn-ui's display:inline-flex */
+[hidden] {
+  display: none !important;
+}

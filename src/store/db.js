@@ -6,7 +6,7 @@ const { DatabaseSync } = require('node:sqlite');
 
 class FlowStore {
   constructor(dbPath) {
-    const resolved = dbPath || path.join(process.cwd(), 'data', 'tredye-alerts.db');
+    const resolved = dbPath || path.join(process.cwd(), 'data', 'flow-alerts.db');
     if (resolved !== ':memory:') {
       fs.mkdirSync(path.dirname(resolved), { recursive: true });
     }

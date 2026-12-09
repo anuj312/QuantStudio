@@ -137,7 +137,7 @@
         <td class="${cls(r.ret_close)}">${fmt(r.ret_close)}</td>
         <td>${fmt(r.mfe_pct)}</td><td>${r.mae_pct === null ? '—' : '−' + Number(r.mae_pct).toFixed(2) + '%'}</td>
         <td>${esc(r.first_hit || '—')}</td><td>${esc(r.status)}</td></tr>`).join('');
-      $('recent').innerHTML = head + (body || '<tr><td colspan="14" class="muted">No live alerts tracked yet. Outcomes are recorded for alerts fired while live data (Tredye / Upstox) is connected.</td></tr>');
+      $('recent').innerHTML = head + (body || '<tr><td colspan="14" class="muted">No live alerts tracked yet. Outcomes are recorded for alerts fired while live Kite data is connected.</td></tr>');
     }
 
     async function load() {

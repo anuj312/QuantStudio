@@ -52,7 +52,7 @@
   feed.load = load;
   load();
 
-  // Real-time SSE subscription to local server poll cycle & Upstox connection state
+  // Real-time SSE subscription to local server poll cycle & Kite connection state
   if (!PEEK && typeof EventSource !== "undefined") {
     try {
       var es = new EventSource("/api/events");
@@ -62,11 +62,13 @@
       es.addEventListener("state", function (ev) {
         try {
           var st = JSON.parse(ev.data);
-          if (st && st.upstox) {
+          if (st && (st.kite || st.sourceMode)) {
+            var k = st.kite || {};
+            var demo = String(st.sourceMode || "").indexOf("DEMO") === 0;
             feed.status = {
-              state: st.upstox.tokenExpired ? "EXPIRED" : st.upstox.wsConnected ? "WS LIVE" : "LIVE",
-              mode: st.upstox.wsConnected ? "ws" : "rest",
-              tokenExpired: Boolean(st.upstox.tokenExpired),
+              state: k.tokenExpired ? "EXPIRED" : demo ? "DEMO" : k.wsConnected ? "WS LIVE" : "LIVE",
+              mode: !demo && k.wsConnected ? "ws" : "rest",
+              tokenExpired: Boolean(k.tokenExpired),
             };
             if (typeof feed.onStatus === "function") feed.onStatus(feed.status);
           }
@@ -93,19 +95,6 @@
           }
         });
       }
-      es.addEventListener("upstox", function (ev) {
-        try {
-          var u = JSON.parse(ev.data);
-          if (u) {
-            feed.status = {
-              state: u.state === "auth_expired" ? "EXPIRED" : u.mode === "ws" && u.state === "connected" ? "WS LIVE" : "LIVE",
-              mode: u.mode || "rest",
-              tokenExpired: u.state === "auth_expired",
-            };
-            if (typeof feed.onStatus === "function") feed.onStatus(feed.status);
-          }
-        } catch (e) {}
-      });
     } catch (e) {}
   }
   if (!PEEK) setInterval(function () {

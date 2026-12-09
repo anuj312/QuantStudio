@@ -4,8 +4,9 @@ const path = require('node:path');
 const { loadDotEnv, saveDotEnvKeyValues } = require('../config/env');
 const { loadDefaultConfig } = require('../config/defaults');
 const { getMarketStatus } = require('../market/hours');
-const { TredyeClient } = require('../tredye/client');
-const { UpstoxClient, normalizeBearerToken, decodeJwtClaims } = require('../upstox/client');
+const { KiteClient } = require('../kite/client');
+const { KiteFeed } = require('../feed/kite-feed');
+const { DemoFeed } = require('../feed/demo-feed');
 const { scoreAndRankUniverse, trailingRangePct } = require('../engine/flow');
 const { locateActionableOB } = require('../engine/orderblocks');
 const {
@@ -18,19 +19,36 @@ const { SignalEngine } = require('../engine/signals');
 const { createOutcomeSeed, advanceOutcome, buildEdgeReport } = require('../engine/outcomes');
 const { FlowStore } = require('../store/db');
 const { createDashboardServer } = require('../server/server');
-const { createSampleDataset } = require('../../data/sample-fixture');
 const { printDryRunSummary } = require('./dry-run-printer');
 
-class TredyeFlowService {
+const LIVE_MODE = 'KITE_LIVE';
+
+function httpError(message, status) {
+  const err = new Error(message);
+  err.status = status;
+  return err;
+}
+
+class FlowService {
+  /**
+   * @param {object} [options]
+   * @param {boolean} [options.demo]      force the synthetic demo market
+   * @param {'kite'|'demo'} [options.mode] overrides MARKET_MODE
+   * @param {boolean} [options.dryRun]
+   * @param {Function} [options.now]      clock for market-hours decisions (tests)
+   * @param {Function} [options.feedFactory] (mode, service) => feed (tests)
+   * @param {KiteClient} [options.kiteClient]
+   */
   constructor(options = {}) {
     this.envFile = options.envPath || path.join(process.cwd(), '.env');
     this.persistProcessEnv = !options.envPath;
     loadDotEnv(this.envFile);
-    this.port = Number(options.port || process.env.PORT || 4600);
-    this.dashboardUrl = `http://localhost:${this.port}`;
-    this.demoMode = Boolean(options.demo);
+    this.host = options.host || process.env.HOST || '127.0.0.1';
+    this.port = Number(options.port || process.env.PORT || 8000);
+    this.dashboardUrl = `http://${this.host === '0.0.0.0' ? 'localhost' : this.host}:${this.port}`;
+    const envMode = String(process.env.MARKET_MODE || 'demo').trim().toLowerCase();
+    this.marketMode = options.demo ? 'demo' : String(options.mode || envMode) === 'kite' ? 'kite' : 'demo';
     this.dryRun = Boolean(options.dryRun);
-    // clock for market-hours decisions (injectable for tests)
     this.now = typeof options.now === 'function' ? options.now : () => Date.now();
 
     this.store = new FlowStore(options.dbPath);
@@ -38,13 +56,20 @@ class TredyeFlowService {
     const savedCfg = this.store.getSavedSettings();
     this.config = { ...baseCfg, ...(savedCfg || {}) };
 
-    this.client = new TredyeClient();
-    this.upstox = new UpstoxClient(options.upstox);
+    this.kite = options.kiteClient || new KiteClient();
+    this.feedFactory =
+      options.feedFactory ||
+      (mode =>
+        mode === 'kite'
+          ? new KiteFeed({ client: this.kite, now: this.now })
+          : new DemoFeed());
+    this.feed = null;
+    this.lastKiteStatus = null;
     this.signals = new SignalEngine({ db: this.store });
 
     this.state = {
-      sourceMode: this.client.hasCredentials() && !this.demoMode ? 'LIVE' : 'DEMO_REPLAY',
-      authStatus: this.client.hasCredentials() ? 'CONFIGURED' : 'DEMO_NO_CREDENTIALS',
+      sourceMode: 'STARTING',
+      authStatus: this.kite.hasCredentials() ? 'CONFIGURED' : 'NO_CREDENTIALS',
       lastError: null,
       lastPollAt: null,
       nextPollAt: null,
@@ -63,14 +88,91 @@ class TredyeFlowService {
     this.broadcast = () => {};
     this.pollTimer = null;
     this.isPolling = false;
-    this.upstoxTickTimer = null;
-    this.pendingUpstoxTicks = {};
+    this.tickTimer = null;
   }
+
+  // ------------------------------------------------------------------ feed lifecycle
+
+  clock() {
+    return this.feed?.clock ? this.feed.clock() : this.now();
+  }
+
+  isLiveData() {
+    return this.state.sourceMode === LIVE_MODE;
+  }
+
+  /**
+   * Starts the market feed for `mode` ('kite' | 'demo'). When Kite cannot start (no / expired token,
+   * network), the synthetic demo runs instead as DEMO_FALLBACK so the terminal still renders, and the
+   * Kite status keeps the reason.
+   */
+  async startFeed(mode = this.marketMode) {
+    this.stopFeed();
+    const feed = this.feedFactory(mode === 'kite' ? 'kite' : 'demo', this);
+    this.feed = feed;
+    feed.on('ticks', () => this.onFeedTicks());
+    feed.on('status', () => this.broadcast('state', this.getPublicState()));
+    try {
+      await feed.start(this.dryRun && feed.mode === 'demo' ? { autoAdvance: false } : undefined);
+      if (feed.mode === 'kite') {
+        this.state.sourceMode = LIVE_MODE;
+        this.state.authStatus = 'AUTHENTICATED';
+        this.state.lastError = null;
+      } else {
+        this.state.sourceMode = mode === 'demo-fallback' ? 'DEMO_FALLBACK' : 'DEMO';
+        if (mode !== 'demo-fallback') this.state.lastError = null;
+      }
+    } catch (err) {
+      if (feed.mode !== 'kite') throw err;
+      this.lastKiteStatus = feed.getStatus();
+      this.state.lastError = err.message;
+      this.state.authStatus = err.tokenError ? 'AUTH_ERROR' : 'NETWORK_ERROR';
+      console.warn(`Kite feed unavailable, running the synthetic demo instead: ${err.message}`);
+      return this.startFeed('demo-fallback');
+    }
+    if (feed.mode === 'kite') this.lastKiteStatus = null;
+    this.refreshFromFeed();
+    return this.feed;
+  }
+
+  stopFeed() {
+    if (!this.feed) return;
+    if (this.feed.mode === 'kite') this.lastKiteStatus = this.feed.getStatus();
+    this.feed.removeAllListeners();
+    this.feed.stop();
+    this.feed = null;
+  }
+
+  /** Rebuilds the stock + detail maps from the feed's market state. */
+  refreshFromFeed() {
+    if (!this.feed) return 0;
+    const { stocks, details } = this.feed.state.snapshot();
+    this.state.stocksBySymbol = new Map(stocks.map(s => [s.symbol, s]));
+    this.state.detailBySymbol = details;
+    return stocks.length;
+  }
+
+  /** Ticks arrive in bursts: re-rank at most once every ~900 ms. */
+  onFeedTicks() {
+    if (this.tickTimer) return;
+    this.tickTimer = setTimeout(() => {
+      this.tickTimer = null;
+      if (!this.feed || this.isPolling) return;
+      if (this.refreshFromFeed() > 0) {
+        this.recomputeFromCurrentStocks();
+        this.broadcast('tick', { ts: Date.now(), feed: this.feed.mode });
+        this.broadcast('state', this.getPublicState());
+      }
+    }, 900);
+    this.tickTimer.unref?.();
+  }
+
+  // ------------------------------------------------------------------ views
 
   enrichCardItem(stock, flow) {
     const obInfo =
       this.state.obBySymbol.get(stock.symbol) ||
-      locateActionableOB(stock, this.state.detailBySymbol.get(stock.symbol), flow);
+      locateActionableOB(stock, this.state.detailBySymbol.get(stock.symbol), flow, { nowMs: this.clock() });
     this.state.obBySymbol.set(stock.symbol, obInfo);
 
     const detail = this.state.detailBySymbol.get(stock.symbol);
@@ -87,8 +189,8 @@ class TredyeFlowService {
     return {
       symbol: stock.symbol,
       name: stock.name,
-      sector: stock.sector || 'Other',
-      sh: stock.sh,
+      sector: stock.sector || 'OTHERS',
+      token: stock.token ?? null,
       ltp: stock.ltp,
       prev: stock.prev,
       chgPct: stock.chg_pct,
@@ -97,11 +199,12 @@ class TredyeFlowService {
       val: stock.val,
       vah: stock.vah,
       buyPct: stock.buy_pct,
-      buyPctSource: stock.buy_pct_src || (stock.buy_pct !== undefined && stock.buy_pct !== null ? 'TREDYE' : null),
+      buyPctSource: stock.buy_pct_src || null,
       bookBuyPct: stock.book_buy_pct ?? null,
       cvd: stock.cvd,
       tv: stock.tv ?? null,
       buildup: String(inferredBuildup).toUpperCase(),
+      buildupSource: stock.buildup ? 'FUT_OI' : 'INFERRED',
       doi: stock.doi ?? null,
       imb: flow.imb,
       rupeeFlowCr: Number(flow.rupeeFlowCr.toFixed(2)),
@@ -126,13 +229,42 @@ class TredyeFlowService {
     };
   }
 
+  getKiteStatus() {
+    if (this.feed?.mode === 'kite') return { ...this.feed.getStatus(), active: true };
+    const key = this.kite.apiKey;
+    return {
+      mode: 'kite',
+      active: false,
+      configured: Boolean(key),
+      hasApiKey: Boolean(key),
+      hasToken: Boolean(this.kite.accessToken),
+      canLogin: this.kite.canLogin(),
+      apiKeyPreview: key ? `${key.slice(0, 4)}…${key.slice(-2)}` : '',
+      connected: false,
+      wsConnected: false,
+      tokenExpired: false,
+      authFailed: false,
+      phase: 'inactive',
+      ...(this.lastKiteStatus
+        ? {
+            tokenExpired: this.lastKiteStatus.tokenExpired,
+            authFailed: this.lastKiteStatus.authFailed,
+            lastError: this.lastKiteStatus.lastError,
+            phase: this.lastKiteStatus.phase,
+          }
+        : { lastError: null }),
+    };
+  }
+
   getPublicState() {
     const market = getMarketStatus();
     return {
       sourceMode: this.state.sourceMode,
+      marketMode: this.marketMode,
       authStatus: this.state.authStatus,
-      hasCredentials: this.client.hasCredentials(),
-      upstox: this.upstox.getStatus(),
+      hasCredentials: this.kite.hasCredentials(),
+      kite: this.getKiteStatus(),
+      feed: this.feed ? this.feed.getStatus() : null,
       lastError: this.state.lastError,
       lastPollAt: this.state.lastPollAt,
       nextPollAt: this.state.nextPollAt,
@@ -153,7 +285,7 @@ class TredyeFlowService {
     const all = this.state.allRanked || [];
     const secStatsMap = new Map();
     for (const c of all) {
-      const sec = String(c.sector || 'OTHER').toUpperCase();
+      const sec = String(c.sector || 'OTHERS').toUpperCase();
       if (!secStatsMap.has(sec)) {
         secStatsMap.set(sec, { sec, sumChg: 0, adv: 0, n: 0 });
       }
@@ -176,7 +308,7 @@ class TredyeFlowService {
     const normSector = String(sector || 'ALL').trim().toUpperCase();
     const sectorFiltered =
       normSector && normSector !== 'ALL'
-        ? all.filter(c => String(c.sector || 'OTHER').toUpperCase() === normSector)
+        ? all.filter(c => String(c.sector || 'OTHERS').toUpperCase() === normSector)
         : all;
 
     const rawBulls = [];
@@ -201,17 +333,20 @@ class TredyeFlowService {
     const maxContendersPerSide = normSector !== 'ALL' ? Math.min(20, Math.max(3, rawBulls.length)) : 20;
     const maxBearContenders = normSector !== 'ALL' ? Math.min(20, Math.max(3, rawBears.length)) : 20;
 
+    // 5-minute bars for the top contenders' volume-at-price tiles, built locally from the feed
     const chartSymbols = [
       ...rawBulls.slice(0, maxContendersPerSide).map(c => c.symbol),
       ...rawBears.slice(0, maxBearContenders).map(c => c.symbol),
     ];
-    let candleMap = new Map();
-    if (this.upstox?.isConnected() && chartSymbols.length > 0) {
-      candleMap = await this.upstox.fetchOneDayCandlesBatch(chartSymbols, 5, {
-        concurrency: 10,
-        ttlMs: 45000,
-      });
+    const marketState = this.feed?.state || null;
+    const candleMap = new Map();
+    if (marketState) {
+      for (const sym of chartSymbols) {
+        const bars = marketState.bars(sym, 5);
+        if (bars.length > 0) candleMap.set(sym, bars);
+      }
     }
+    const clockMs = this.clock();
 
     let maxBars = 0;
     for (const bars of candleMap.values()) {
@@ -238,13 +373,11 @@ class TredyeFlowService {
       const isTop = idx < maxTop;
 
       const dirFlow = getDirectionalFlowMetrics(c, isBull);
-      const inst = this.upstox?.instrumentBySymbol?.get(c.symbol);
       const item = {
         s: c.symbol,
         n: c.name || c.symbol,
-        et: inst?.exchangeToken || null,
-        isin: inst?.isin || null,
-        sec: String(c.sector || 'OTHER').toUpperCase(),
+        et: c.token || null,
+        sec: String(c.sector || 'OTHERS').toUpperCase(),
         g: isBull ? 'bull' : 'bear',
         c: Number(chg.toFixed(2)),
         cp,
@@ -278,7 +411,7 @@ class TredyeFlowService {
           item.x = realX;
           // aggressor (trade-side) volume by price for the tile's buy/sell split; absent until
           // the live feed has classified volume for this symbol today
-          const ag = this.upstox?.aggressor?.profile?.(c.symbol, { bins: 48 });
+          const ag = marketState?.aggressor?.profile?.(c.symbol, { bins: 48, now: clockMs });
           if (ag) item.x.a = ag;
         }
       }
@@ -302,6 +435,7 @@ class TredyeFlowService {
     return {
       meta: {
         generated_at_ist: new Date().toISOString(),
+        source: this.state.sourceMode,
         universe: {
           total_stocks: stocksOut.length,
           priced: stocksOut.length,
@@ -325,48 +459,18 @@ class TredyeFlowService {
   }
 
   async getStockDetail(symbol) {
-    const sym = symbol.toUpperCase();
+    const sym = String(symbol || '').toUpperCase();
     const stock = this.state.stocksBySymbol.get(sym);
     if (!stock) return null;
-
-    let detail = this.state.detailBySymbol.get(sym);
-    if (!detail && this.state.sourceMode === 'LIVE' && stock.sh !== undefined) {
-      try {
-        const shardData = await this.client.fetchOrderFlowShard(stock.sh);
-        if (shardData?.stocks) {
-          for (const ds of shardData.stocks) {
-            this.state.detailBySymbol.set(ds.symbol, {
-              ...ds,
-              candle_min: shardData.candle_min || 3,
-            });
-          }
-          detail = this.state.detailBySymbol.get(sym);
-        }
-      } catch {
-        // fallback to summary stock
-      }
-    }
-
-    if (this.upstox.isConnected()) {
-      try {
-        const upCandles = await this.upstox.fetchIntradayCandles(sym, 'minutes', 3);
-        if (Array.isArray(upCandles) && upCandles.length > 0) {
-          detail = { ...(detail || { symbol: sym }), candles: upCandles, candle_min: 3 };
-          this.state.detailBySymbol.set(sym, detail);
-        }
-      } catch {
-        // fallback to existing detail
-      }
-    }
-
+    const detail = this.state.detailBySymbol.get(sym) || this.feed?.state?.buildDetail(sym) || null;
     const flow = this.state.flowBySymbol[sym];
-    const obInfo = locateActionableOB(stock, detail, flow);
+    const obInfo = locateActionableOB(stock, detail, flow, { nowMs: this.clock() });
     this.state.obBySymbol.set(sym, obInfo);
 
     return {
       symbol: sym,
       stock,
-      detail: detail || null,
+      detail,
       candleMin: detail?.candle_min || 3,
       candles: detail?.candles || [],
       profile: detail?.profile || null,
@@ -377,98 +481,37 @@ class TredyeFlowService {
     };
   }
 
-  async runPollCycle({ forceDemo = false, manual = false } = {}) {
+  // ------------------------------------------------------------------ poll cycle
+
+  async runPollCycle({ manual = false } = {}) {
     if (this.isPolling) return { skipped: true };
     this.isPolling = true;
 
     try {
-      let orderflowData = null;
-      let shardResolver = null;
-      const useDemo = forceDemo || this.demoMode || !this.client.hasCredentials();
+      if (!this.feed) await this.startFeed();
 
-      if (!useDemo) {
+      if (this.feed.mode === 'kite') {
         try {
-          orderflowData = await this.client.fetchOrderFlow();
-          this.state.sourceMode = 'LIVE';
+          await this.feed.refreshQuotes();
           this.state.authStatus = 'AUTHENTICATED';
           this.state.lastError = null;
-          shardResolver = async sh => this.client.fetchOrderFlowShard(sh);
         } catch (err) {
+          // keep ranking what the ticker / history already delivered
           this.state.lastError = err.message;
-          this.state.authStatus = err.status === 401 ? 'AUTH_ERROR' : 'NETWORK_ERROR';
-          if (this.state.stocksBySymbol.size === 0) {
-            const sample = createSampleDataset();
-            orderflowData = sample.orderflow;
-            shardResolver = async sh => sample.shards[sh];
-            this.state.sourceMode = 'DEMO_FALLBACK';
-          } else {
-            this.broadcast('state', this.getPublicState());
-            return { ok: false, error: err.message };
-          }
+          this.state.authStatus = err.tokenError ? 'AUTH_ERROR' : 'NETWORK_ERROR';
         }
-      } else {
-        const sample = createSampleDataset();
-        orderflowData = sample.orderflow;
-        shardResolver = async sh => sample.shards[sh];
-        this.state.sourceMode = 'DEMO_REPLAY';
-        this.state.authStatus = this.client.hasCredentials() ? 'DEMO_FORCED' : 'DEMO_NO_CREDENTIALS';
       }
 
-      const stocks = orderflowData?.stocks || [];
+      this.refreshFromFeed();
+      const stocks = [...this.state.stocksBySymbol.values()];
+      const marketOpen = Boolean(getMarketStatus(new Date(this.now())).open);
       this.state.orderflowMeta = {
-        open: Boolean(orderflowData?.open),
-        asof: orderflowData?.asof || Math.floor(Date.now() / 1000),
-        sources: orderflowData?.sources || [],
+        open: this.feed.mode === 'demo' ? true : marketOpen,
+        asof: Math.floor(Date.now() / 1000),
+        sources: [this.feed.mode === 'kite' ? 'Zerodha Kite Connect' : 'Synthetic demo session'],
         totalStocks: stocks.length,
+        manual: Boolean(manual),
       };
-
-      this.state.stocksBySymbol.clear();
-      for (const s of stocks) {
-        this.state.stocksBySymbol.set(s.symbol, s);
-      }
-
-      if (this.upstox.isConnected() && stocks.length > 0) {
-        try {
-          const quotes = await this.upstox.fetchQuotes(stocks.map(s => s.symbol));
-          this.mergeUpstoxTicks(quotes);
-          if (Object.keys(quotes).length > 0) {
-            this.state.sourceMode = 'UPSTOX_LIVE';
-          }
-          if (!this.dryRun && !this.upstox.wsConnected) {
-            this.ensureUpstoxWebSocket(stocks.map(s => s.symbol)).catch(() => {});
-          }
-        } catch (err) {
-          if (err.status === 401) {
-            this.upstox.lastError = err.message;
-          }
-        }
-      }
-
-      // Load intraday shard candles BEFORE scoring so each stock's ATR% is available
-      const neededShards = new Set();
-      for (const s of stocks) {
-        if (s.sh !== undefined && s.sh !== null) {
-          neededShards.add(s.sh);
-        }
-      }
-
-      await Promise.all(
-        [...neededShards].map(async sh => {
-          try {
-            const shardPayload = await shardResolver(sh);
-            if (shardPayload && Array.isArray(shardPayload.stocks)) {
-              for (const ds of shardPayload.stocks) {
-                this.state.detailBySymbol.set(ds.symbol, {
-                  ...ds,
-                  candle_min: shardPayload.candle_min || 3,
-                });
-              }
-            }
-          } catch {
-            // continue if single shard fails
-          }
-        })
-      );
 
       const ranked = scoreAndRankUniverse(stocks, this.buildScoreOptions());
       this.state.flowBySymbol = ranked.bySymbol;
@@ -500,9 +543,8 @@ class TredyeFlowService {
       // Live alerts only while NSE is open. Polling may continue outside hours (pollAlways) to keep
       // the dashboard fresh, but pre-open, after-close, weekend and holiday data is stale: an alert
       // from it cannot be acted on, and it would also build confirmPolls streaks that fire the
-      // moment the market opens. Demo / replay data is exempt so the demo works at any hour.
-      const isLiveData = this.state.sourceMode === 'LIVE' || this.state.sourceMode === 'UPSTOX_LIVE';
-      const marketOpen = Boolean(getMarketStatus(new Date(this.now())).open);
+      // moment the market opens. The demo is exempt so it works at any hour.
+      const isLiveData = this.isLiveData();
       const alertsAllowed = !isLiveData || marketOpen;
       this.state.alertsPaused = alertsAllowed ? null : 'MARKET_CLOSED';
 
@@ -515,32 +557,20 @@ class TredyeFlowService {
         }
       }
 
+      const pollInput = {
+        candidates: topCandidates,
+        bySymbol: this.state.flowBySymbol,
+        stocksBySymbol: this.state.stocksBySymbol,
+        obBySymbol: this.state.obBySymbol,
+      };
+
+      // demo only: pre-confirm the first poll so the alert list is not empty on start
       let warmupAlerts = [];
-      if (alertsAllowed && this.state.sourceMode !== 'LIVE' && this.state.pollCount === 1 && this.store.listAlerts(5).length === 0) {
-        warmupAlerts = this.signals.evaluatePoll(
-          {
-            candidates: topCandidates,
-            bySymbol: this.state.flowBySymbol,
-            stocksBySymbol: this.state.stocksBySymbol,
-            obBySymbol: this.state.obBySymbol,
-          },
-          this.config,
-          Date.now() - 65000
-        );
+      if (alertsAllowed && !isLiveData && this.state.pollCount === 1 && this.store.listAlerts(5).length === 0) {
+        warmupAlerts = this.signals.evaluatePoll(pollInput, this.config, Date.now() - 65000);
       }
 
-      const newAlerts = alertsAllowed
-        ? this.signals.evaluatePoll(
-            {
-              candidates: topCandidates,
-              bySymbol: this.state.flowBySymbol,
-              stocksBySymbol: this.state.stocksBySymbol,
-              obBySymbol: this.state.obBySymbol,
-            },
-            this.config,
-            Date.now()
-          )
-        : [];
+      const newAlerts = alertsAllowed ? this.signals.evaluatePoll(pollInput, this.config, Date.now()) : [];
 
       const allTriggered = [...warmupAlerts, ...newAlerts];
       const savedAlerts = [];
@@ -552,9 +582,9 @@ class TredyeFlowService {
         const stored = { ...alert, id, reviewed: false };
         savedAlerts.push(stored);
 
-        // Outcome tracking only for live data — demo replays would pollute the edge stats —
-        // and only while the market is open: an alert raised pre-open, after the close or on
-        // a holiday has no tradable entry price.
+        // Outcome tracking only for live data (demo data would pollute the edge stats) and only
+        // while the market is open: an alert raised pre-open, after the close or on a holiday
+        // has no tradable entry price.
         if (isLiveData && marketOpen) {
           const seed = createOutcomeSeed(id, alert, this.state.sourceMode);
           if (seed) this.store.insertOutcome(seed);
@@ -636,51 +666,14 @@ class TredyeFlowService {
       const pollAlways =
         this.config.pollAlways !== false ||
         String(process.env.POLL_ALWAYS || '').toLowerCase() === 'true';
-      if (mkt.open || pollAlways) {
-        await this.runPollCycle();
+      if (mkt.open || pollAlways || this.feed?.mode === 'demo') {
+        await this.runPollCycle().catch(err => {
+          this.state.lastError = err.message;
+        });
       } else {
         this.state.nextPollAt = Date.now() + intervalMs;
       }
     }, intervalMs);
-  }
-
-  mergeUpstoxTicks(ticks = {}) {
-    let updated = 0;
-    for (const [sym, q] of Object.entries(ticks)) {
-      const s = this.state.stocksBySymbol.get(sym);
-      if (!s || !q || !q.ltp) continue;
-      if (q.ltp > 0) s.ltp = q.ltp;
-      if (q.prev > 0) s.prev = q.prev;
-      if (q.chg_pct !== undefined) s.chg_pct = q.chg_pct;
-      else if (s.prev > 0) s.chg_pct = Number((((s.ltp - s.prev) / s.prev) * 100).toFixed(2));
-      if (q.vwap > 0) s.vwap = q.vwap;
-      // buy_pct must be TRADE-side (aggressor) share, never the resting-book ratio, or it
-      // duplicates `imb`. Prefer Upstox tick-classified aggressor %, once reliable; otherwise
-      // keep the trade-based buy_pct from Tredye. Book ratio is kept for display only.
-      const aggr = this.upstox?.aggressor?.get(sym);
-      if (aggr?.reliable) {
-        s.buy_pct = aggr.buyPct;
-        s.buy_pct_src = 'UPSTOX_AGGRESSOR';
-        s.aggr_coverage_pct = aggr.coveragePct;
-      } else if (q.aggr_buy_pct !== null && q.aggr_buy_pct !== undefined) {
-        s.buy_pct = q.aggr_buy_pct;
-        s.buy_pct_src = 'UPSTOX_AGGRESSOR';
-      } else if (s.buy_pct !== undefined && s.buy_pct !== null && !s.buy_pct_src) {
-        s.buy_pct_src = 'TREDYE';
-      }
-      if (q.book_buy_pct !== null && q.book_buy_pct !== undefined) s.book_buy_pct = q.book_buy_pct;
-      if (q.imb !== null && q.imb !== undefined) s.imb = q.imb;
-      if (q.oi > 0) s.oi = q.oi;
-      if (q.depth) {
-        s.depth = q.tbq || q.tsq ? { ...q.depth, tbq: q.tbq, tsq: q.tsq } : q.depth;
-      } else if (q.tbq > 0 || q.tsq > 0) {
-        s.depth = { ...(s.depth || {}), tbq: q.tbq, tsq: q.tsq };
-      }
-      if (q.volume > 0) s.volume = q.volume;
-      if (q.lastTradeDate) s.quoteDate = q.lastTradeDate;
-      updated++;
-    }
-    return updated;
   }
 
   /**
@@ -690,7 +683,7 @@ class TredyeFlowService {
   updateAlertOutcomes(nowMs = Date.now()) {
     const open = this.store.listTrackingOutcomes();
     if (!open.length) return 0;
-    const isLiveData = this.state.sourceMode === 'LIVE' || this.state.sourceMode === 'UPSTOX_LIVE';
+    const isLiveData = this.isLiveData();
     const pollMs = Math.max(15, Number(this.config.pollIntervalSec || 60)) * 1000;
     let changed = 0;
     for (const row of open) {
@@ -741,136 +734,94 @@ class TredyeFlowService {
     const ranked = scoreAndRankUniverse(stocks, this.buildScoreOptions());
     this.state.flowBySymbol = ranked.bySymbol;
     this.state.sectors = ranked.sectors;
+    // order blocks are re-detected each poll; between polls ticks reuse them (as the original did)
     this.state.topBull = ranked.topBull.map(({ stock, flow }) => this.enrichCardItem(stock, flow));
     this.state.topBear = ranked.topBear.map(({ stock, flow }) => this.enrichCardItem(stock, flow));
     this.state.allRanked = ranked.rankedStocks.map(({ stock, flow }) => this.enrichCardItem(stock, flow));
     this.state.lastPollAt = Date.now();
   }
 
-  async ensureUpstoxWebSocket(symbols) {
-    if (!this.upstox.isConnected()) return false;
-    const syms = symbols || [...this.state.stocksBySymbol.keys()];
-    if (syms.length === 0) return false;
-
-    return this.upstox.startWebSocket(syms, (ticks, marketStatus) => {
-      Object.assign(this.pendingUpstoxTicks, ticks);
-      if (this.upstoxTickTimer) return;
-      this.upstoxTickTimer = setTimeout(() => {
-        this.upstoxTickTimer = null;
-        const batch = this.pendingUpstoxTicks;
-        this.pendingUpstoxTicks = {};
-        if (this.mergeUpstoxTicks(batch) > 0) {
-          this.state.sourceMode = 'UPSTOX_LIVE';
-          this.recomputeFromCurrentStocks();
-          this.broadcast('upstox_tick', {
-            ts: Date.now(),
-            symbols: Object.keys(batch),
-            upstox: this.upstox.getStatus(),
-          });
-          this.broadcast('state', this.getPublicState());
-        }
-      }, 900);
-    });
-  }
-
-  getUpstoxStatus() {
-    return this.upstox.getStatus();
-  }
+  // ------------------------------------------------------------------ Kite credentials
 
   _saveEnv(updates) {
     saveDotEnvKeyValues(updates, this.envFile, { updateProcessEnv: this.persistProcessEnv });
   }
 
-  updateUpstoxConfig({ apiKey, apiSecret, redirectUri, accessToken }) {
-    const envUpdates = {};
-    if (apiKey !== undefined) envUpdates.UPSTOX_API_KEY = String(apiKey).trim();
-    if (apiSecret !== undefined && apiSecret !== '') envUpdates.UPSTOX_API_SECRET = String(apiSecret).trim();
-    if (redirectUri !== undefined && String(redirectUri).trim()) {
-      envUpdates.UPSTOX_REDIRECT_URI = String(redirectUri).trim();
-    }
-    const cleanToken = accessToken !== undefined ? normalizeBearerToken(accessToken) : '';
-    if (cleanToken) {
-      envUpdates.UPSTOX_ACCESS_TOKEN = cleanToken;
-    }
-    this._saveEnv(envUpdates);
-    this.upstox.updateConfig({ apiKey, apiSecret, redirectUri, accessToken: cleanToken || undefined });
+  /**
+   * Verifies and saves Kite credentials (.env), then switches the terminal to live Kite data.
+   * apiKey may be omitted when one is already configured.
+   */
+  async saveKiteCredentials({ apiKey, accessToken, apiSecret } = {}, { verify = true } = {}) {
+    const key = String(apiKey || '').trim() || this.kite.apiKey;
+    const token = String(accessToken || '').trim();
+    if (!key) throw httpError('Kite API key is required', 400);
+    if (token.length < 8) throw httpError('Paste a valid Kite access token', 400);
+    if (/\s/.test(key) || /\s/.test(token)) throw httpError('API key and access token cannot contain spaces', 400);
 
-    if (this.upstox.isConnected() && !this.dryRun) {
-      this.ensureUpstoxWebSocket().catch(() => {});
+    let profile = null;
+    if (verify) {
+      const probe = new KiteClient({ apiKey: key, accessToken: token, apiSecret: '', fetchImpl: this.kite.fetch });
+      try {
+        profile = await probe.profile();
+      } catch (err) {
+        throw httpError(probe.redact(err.message), err.tokenError ? 401 : 502);
+      }
+    }
+
+    const env = { KITE_API_KEY: key, KITE_ACCESS_TOKEN: token, MARKET_MODE: 'kite' };
+    const secret = String(apiSecret || '').trim();
+    if (secret) env.KITE_API_SECRET = secret;
+    this._saveEnv(env);
+    this.kite.setCredentials({ apiKey: key, accessToken: token, ...(secret ? { apiSecret: secret } : {}) });
+    this.marketMode = 'kite';
+    this.lastKiteStatus = null;
+    this.state.authStatus = 'CONFIGURED';
+
+    if (!this.dryRun) {
+      await this.startFeed('kite');
       this.runPollCycle({ manual: true }).catch(() => {});
     }
     this.broadcast('state', this.getPublicState());
     return {
       ok: true,
-      status: this.upstox.getStatus(),
-      authUrl: this.upstox.isConfigured() ? this.upstox.getAuthUrl() : null,
+      user: profile ? { userId: profile.user_id || '', userName: profile.user_name || '' } : null,
+      status: this.getKiteStatus(),
     };
   }
 
-  async saveUpstoxAccessToken(rawToken, { verify = true } = {}) {
-    const cleanToken = normalizeBearerToken(rawToken);
-    if (!cleanToken) {
-      const err = new Error('Upstox token is required');
-      err.status = 400;
-      throw err;
-    }
+  /** Browser login redirect: exchanges request_token for today's access token. */
+  async completeKiteLogin(requestToken) {
+    const session = await this.kite.generateSession(requestToken);
+    const out = await this.saveKiteCredentials({ accessToken: session.access_token }, { verify: false });
+    return { ...out, user: { userId: session.user_id || '', userName: session.user_name || '' } };
+  }
 
-    if (verify) {
-      await this.upstox.verifyAccessToken(cleanToken);
-    }
-
-    const claims = decodeJwtClaims(cleanToken);
-    const isLongLived = Boolean(
-      claims?.expMs && claims?.iatMs && claims.expMs - claims.iatMs >= 30 * 86400 * 1000
-    );
-    const tokenSource = isLongLived ? 'analytics' : 'manual';
-
-    this._saveEnv({
-      UPSTOX_ACCESS_TOKEN: cleanToken,
-      UPSTOX_EXTENDED_TOKEN: '',
-    });
-    this.upstox.updateConfig({
-      accessToken: cleanToken,
-      extendedToken: '',
-      tokenSource,
-    });
-
-    if (this.upstox.isConnected() && !this.dryRun) {
-      this.ensureUpstoxWebSocket().catch(() => {});
+  async disconnectKite() {
+    this._saveEnv({ KITE_ACCESS_TOKEN: '', MARKET_MODE: 'demo' });
+    this.kite.setCredentials({ accessToken: '' });
+    this.marketMode = 'demo';
+    this.lastKiteStatus = null;
+    this.state.authStatus = 'NO_CREDENTIALS';
+    if (!this.dryRun) {
+      await this.startFeed('demo');
       this.runPollCycle({ manual: true }).catch(() => {});
     }
     this.broadcast('state', this.getPublicState());
-    return { ok: true, status: this.upstox.getStatus() };
+    return this.getKiteStatus();
   }
 
-  async completeUpstoxOAuth(code) {
-    const profile = await this.upstox.exchangeCode(code);
-    this._saveEnv({
-      UPSTOX_ACCESS_TOKEN: this.upstox.accessToken,
-      UPSTOX_EXTENDED_TOKEN: this.upstox.extendedToken || '',
-    });
-    if (!this.dryRun) {
-      await this.runPollCycle({ manual: true });
-      this.ensureUpstoxWebSocket().catch(() => {});
-    }
-    this.broadcast('state', this.getPublicState());
-    return { profile, status: this.upstox.getStatus() };
-  }
-
-  disconnectUpstox() {
-    this.upstox.clearToken();
-    this._saveEnv({
-      UPSTOX_ACCESS_TOKEN: '',
-      UPSTOX_EXTENDED_TOKEN: '',
-    });
-    this.broadcast('state', this.getPublicState());
-    return this.upstox.getStatus();
-  }
+  // ------------------------------------------------------------------ lifecycle
 
   async start() {
     if (this.dryRun) {
-      await this.runPollCycle({ forceDemo: !this.client.hasCredentials() });
+      await this.startFeed();
+      if (this.feed.historyPromise) {
+        console.log('Loading Kite history (about 1 request per symbol per day after the first run)…');
+        await this.feed.historyPromise;
+      }
+      await this.runPollCycle();
       printDryRunSummary(this.state, this.store);
+      this.stopFeed();
       this.store.close();
       return;
     }
@@ -880,14 +831,25 @@ class TredyeFlowService {
 
     await new Promise((resolve, reject) => {
       server.once('error', reject);
-      server.listen(this.port, '127.0.0.1', resolve);
+      server.listen(this.port, this.host, resolve);
     });
 
-    console.log(`🚀 Tredye Flow Alerts running at ${this.dashboardUrl}`);
+    console.log(`Kite Flow Alerts running at ${this.dashboardUrl} (${this.marketMode} mode)`);
+    if (this.host !== '127.0.0.1' && this.host !== 'localhost') {
+      console.warn('Warning: the dashboard has no login. Only bind to a non-local address behind real authentication.');
+    }
 
     await this.runPollCycle();
     this.startPollLoop();
   }
+
+  stop() {
+    clearInterval(this.pollTimer);
+    this.pollTimer = null;
+    clearTimeout(this.tickTimer);
+    this.tickTimer = null;
+    this.stopFeed();
+  }
 }
 
-module.exports = { TredyeFlowService };
+module.exports = { FlowService };

@@ -8,7 +8,7 @@ next-env.d.ts
 data/*.db
 data/*.db-wal
 data/*.db-shm
-data/upstox-token.json
+data/.cache/
 *.log
 scripts/*.plist
 .recon/

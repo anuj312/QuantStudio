@@ -15,6 +15,10 @@ const PUBLIC_DIR = path.join(__dirname, 'public');
 const CLIENT_SETTINGS_DIR = path.resolve(__dirname, '../client/settings');
 const NODE_MODULES_DIR = path.join(process.cwd(), 'node_modules');
 
+function escapeHtml(value) {
+  return String(value ?? '').replace(/[&<>"']/g, ch => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[ch]);
+}
+
 function createDashboardServer(appController) {
   const sseClients = new Set();
 
@@ -106,11 +110,7 @@ function createDashboardServer(appController) {
   app.post(
     '/api/poll',
     asyncHandler(async (req, res) => {
-      const body = req.body || {};
-      const result = await appController.runPollCycle({
-        forceDemo: Boolean(body.demo),
-        manual: true,
-      });
+      const result = await appController.runPollCycle({ manual: true });
       res.json({ ok: true, ...result, state: appController.getPublicState() });
     })
   );
@@ -121,77 +121,72 @@ function createDashboardServer(appController) {
     res.json({ ok: true, config: updated });
   });
 
-  // Upstox OAuth2 & Real-time Feed Endpoints
-  app.get('/api/upstox/status', (_req, res) => {
+  // Zerodha Kite Connect credentials & status (read-only market data; tokens expire daily)
+  app.get('/api/kite/status', (_req, res) => {
     res.set('Cache-Control', 'no-store');
-    res.json({ ok: true, status: appController.getUpstoxStatus() });
-  });
-
-  app.post('/api/upstox/config', (req, res) => {
-    const body = req.body || {};
-    const out = appController.updateUpstoxConfig(body);
-    res.json(out);
+    res.json({ ok: true, status: appController.getKiteStatus() });
   });
 
   app.post(
-    '/api/upstox/token',
+    '/api/kite/token',
     asyncHandler(async (req, res) => {
       try {
-        const token = req.body?.token ?? req.body?.accessToken ?? '';
-        const out = await appController.saveUpstoxAccessToken(token);
+        const body = req.body || {};
+        const out = await appController.saveKiteCredentials({
+          apiKey: body.apiKey,
+          accessToken: body.accessToken ?? body.token,
+          apiSecret: body.apiSecret,
+        });
         res.json(out);
       } catch (err) {
         const status = Number.isInteger(err?.status) && err.status >= 400 ? err.status : 400;
-        res.status(status).json({ ok: false, error: err?.message || 'Failed to save Upstox token' });
+        res.status(status).json({ ok: false, error: err?.message || 'Failed to save Kite credentials' });
       }
     })
   );
 
-  app.get('/api/upstox/login', (_req, res) => {
-    try {
-      const url = appController.upstox.getAuthUrl();
-      res.redirect(302, url);
-    } catch (err) {
-      res.status(400).json({ error: err.message });
+  // Optional browser login (needs KITE_API_SECRET). Set the Kite app's redirect URL to /api/kite/callback.
+  app.get('/api/kite/login', (_req, res) => {
+    if (!appController.kite.canLogin()) {
+      return res.status(400).json({ error: 'Browser login needs KITE_API_KEY and KITE_API_SECRET in .env' });
     }
+    res.redirect(302, appController.kite.loginUrl());
   });
+
+  const resultPage = (ok, title, body) =>
+    `<!doctype html><meta charset="utf-8"><body style="background:#04060A;color:#EEF3FA;font-family:-apple-system,sans-serif;padding:40px">` +
+    `<h2 style="color:${ok ? '#19E58C' : '#FF3B5C'}">${escapeHtml(title)}</h2><p>${escapeHtml(body)}</p>` +
+    `<a href="/app/orderblock" style="color:#19E58C">Open Order Block Terminal</a>` +
+    (ok ? `<script>setTimeout(function(){ window.location.href = '/app/orderblock'; }, 1600);</script>` : '') +
+    `</body>`;
 
   app.get(
-    '/api/upstox/callback',
+    '/api/kite/callback',
     asyncHandler(async (req, res) => {
-      const { code, error, error_description: errorDesc } = req.query;
-      if (error) {
-        return res
-          .status(400)
-          .send(
-            `<!doctype html><body style="background:#04060A;color:#EEF3FA;font-family:sans-serif;padding:40px">` +
-              `<h2 style="color:#FF3B5C">Upstox Authorization Failed</h2>` +
-              `<p>${String(errorDesc || error)}</p>` +
-              `<a href="/" style="color:#19E58C">Return to Terminal</a></body>`
-          );
+      const { request_token: requestToken, status } = req.query;
+      if (status && status !== 'success') {
+        return res.status(400).send(resultPage(false, 'Kite login failed', `Kite returned status "${status}".`));
       }
-      if (!code) {
-        return res.status(400).send('Missing Upstox authorization code.');
+      if (!requestToken) {
+        return res.status(400).send(resultPage(false, 'Kite login failed', 'Missing request_token.'));
       }
-      const { profile } = await appController.completeUpstoxOAuth(String(code));
-      res.send(
-        `<!doctype html><body style="background:#04060A;color:#EEF3FA;font-family:-apple-system,sans-serif;padding:40px">` +
-          `<h2 style="color:#19E58C">Upstox Real-Time Feed Connected</h2>` +
-          `<p>Signed in as <strong>${profile.user_name || profile.user_id || 'Upstox User'}</strong>.</p>` +
-          `<p>Live quotes &amp; WebSocket V3 feed are now active on your local terminal.</p>` +
-          `<div style="margin-top:20px;display:flex;gap:12px">` +
-            `<a href="/app/orderblock" style="padding:10px 16px;background:#19E58C;color:#04060A;font-weight:700;border-radius:8px;text-decoration:none">Open Order Block Terminal</a>` +
-          `</div>` +
-          `<script>setTimeout(function(){ window.location.href = '/app/orderblock'; }, 1600);</script>` +
-        `</body>`
-      );
+      try {
+        const out = await appController.completeKiteLogin(String(requestToken));
+        const who = out.user?.userName || out.user?.userId || 'Kite user';
+        res.send(resultPage(true, 'Kite Connect live feed connected', `Signed in as ${who}. Live quotes and the ticker are starting.`));
+      } catch (err) {
+        res.status(400).send(resultPage(false, 'Kite login failed', appController.kite.redact(err?.message || err)));
+      }
     })
   );
 
-  app.post('/api/upstox/disconnect', (_req, res) => {
-    const status = appController.disconnectUpstox();
-    res.json({ ok: true, status });
-  });
+  app.post(
+    '/api/kite/disconnect',
+    asyncHandler(async (_req, res) => {
+      const status = await appController.disconnectKite();
+      res.json({ ok: true, status });
+    })
+  );
 
   // Local npm-installed vendor assets (immutable aggressive caching)
   const vendorCacheOpts = { maxAge: '365d', immutable: true };
@@ -267,9 +262,10 @@ function createDashboardServer(appController) {
     res.status(404).json({ error: 'Not found' });
   });
 
-  // Central error handler
+  // Central error handler (credentials are redacted before anything reaches the browser)
   app.use((err, _req, res, _next) => {
-    res.status(err.status || 500).json({ error: err.message || 'Internal Server Error' });
+    const msg = err?.message || 'Internal Server Error';
+    res.status(err.status || 500).json({ error: appController.kite?.redact ? appController.kite.redact(msg) : msg });
   });
 
   const server = http.createServer(app);

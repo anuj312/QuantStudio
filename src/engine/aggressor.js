@@ -1,9 +1,9 @@
 'use strict';
 
 /**
- * Trade-side (aggressor) volume classifier for the Upstox WebSocket V3 full feed.
+ * Trade-side (aggressor) volume classifier for the Kite Connect ticker (FULL mode).
  *
- * Why: the original UPSTOX_LIVE mode derived `buy_pct` from resting book totals
+ * Why: an earlier live mode derived `buy_pct` from resting book totals
  * (tbq / (tbq + tsq)) — the SAME inputs as book imbalance `imb`. Two of the five
  * confluence checks were therefore one signal counted twice, and both were built on
  * resting orders, which are the easiest thing on the tape to spoof.

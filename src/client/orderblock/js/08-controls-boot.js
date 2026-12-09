@@ -405,7 +405,7 @@ function obControlsMount() {
     }
   });
 
-  // Live clock ticker + real Upstox connection state + NSE market open/close countdown
+  // Live clock ticker + real Kite connection state + NSE market open/close countdown
   const clockEl = document.getElementById("obLiveClock");
   const mktWrap = document.getElementById("obMarketStatus");
   const mktStateEl = document.getElementById("obMarketState");

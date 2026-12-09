@@ -49,7 +49,7 @@ export default function NavRail({ active = 'orderblock' }) {
           href="/app/settings"
           className={`rail-item${active === 'settings' ? ' active' : ''}`}
           id="obSettingsBtn"
-          title="Settings · Upstox API & Flow Rules (/app/settings)"
+          title="Settings · Kite Connect & Flow Rules (/app/settings)"
           data-tip="Settings"
         >
           <span className="rail-ic" aria-hidden="true">

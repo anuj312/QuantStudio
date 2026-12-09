@@ -2,6 +2,9 @@
 
 const { formatISTTime } = require('../market/hours');
 
+// one shared formatter (toLocaleString with options builds a new one on every call)
+const INR2 = new Intl.NumberFormat('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+
 /**
  * Exact port of Tredye's `sp(candles)` Order Block detection algorithm
  * from `42elg8__kgrje.js`!
@@ -33,7 +36,7 @@ const { formatISTTime } = require('../market/hours');
  * backtest saw the future.
  */
 /**
- * Candles arrive as Tredye tuples `[tSec, o, h, l, c, v, …]` or as Upstox objects
+ * Candles arrive as Tredye tuples `[tSec, o, h, l, c, v, …]` or as candle objects
  * `{ ts (ms), o, h, l, c, v }`. Normalise to tuples so both reach the same rules — the object
  * shape used to make every index read `undefined` and silently yield no blocks.
  */
@@ -359,7 +362,7 @@ function locateActionableOB(stock, detailStock, flowInfo, opts = {}) {
     referencePlan = {
       action: isBuy ? 'BUY ZONE (Bullish OB)' : 'SELL ZONE (Bearish OB)',
       shortAction: isBuy ? 'BUY OB' : 'SELL OB',
-      zoneText: `₹${primaryOB.bot.toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}–₹${primaryOB.top.toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`,
+      zoneText: `₹${INR2.format(primaryOB.bot)}–₹${INR2.format(primaryOB.top)}`,
       bot: primaryOB.bot,
       top: primaryOB.top,
       mid: primaryOB.mid,

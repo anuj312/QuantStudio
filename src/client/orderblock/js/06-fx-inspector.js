@@ -740,14 +740,12 @@ let _toastStartedAt = 0;
 let _toastBound = false;
 let _lastAnnouncedMsg = '';
 
-function buildUpstoxTradeUrl(s) {
-  if (s && s.et) {
-    return `https://pro.upstox.com/chart?chartSegment=NSE_EQ&chartToken=${encodeURIComponent(String(s.et))}`;
+// Kite web chart for the NSE equity (et = Kite instrument_token); falls back to Kite's home
+function buildKiteChartUrl(s) {
+  if (s && s.s && s.et) {
+    return `https://kite.zerodha.com/chart/ext/tvc/NSE/${encodeURIComponent(String(s.s))}/${encodeURIComponent(String(s.et))}`;
   }
-  if (s && s.isin) {
-    return `https://upstox.com/stocks/stock/${encodeURIComponent(String(s.isin))}/`;
-  }
-  return 'https://pro.upstox.com/';
+  return 'https://kite.zerodha.com/';
 }
 
 function flashCardAttr(cardEl, attr, durationMs = 1300) {
@@ -880,7 +878,7 @@ function handleCopyResult(ok, sym, cardEl) {
       kind: 'copy',
       ico: '✓',
       msg: `Copied ${sym}`,
-      sub: 'Paste in broker · ⌘+Click opens Upstox',
+      sub: 'Paste in broker · ⌘+Click opens Kite',
     });
   } else {
     flashCardAttr(cardEl, 'data-copy-err', 1300);
@@ -911,16 +909,16 @@ async function copyStockCode(sym, cardEl) {
   handleCopyResult(ok, code, cardEl);
 }
 
-function openUpstoxStockTab(s, cardEl) {
+function openKiteStockTab(s, cardEl) {
   if (!s || !s.s || s._anchor) return;
-  const url = buildUpstoxTradeUrl(s);
+  const url = buildKiteChartUrl(s);
   window.open(url, '_blank', 'noopener,noreferrer');
   flashCardAttr(cardEl, 'data-opened', 1400);
   showActionToast({
     kind: 'open',
     ico: '↗',
-    msg: `Opening ${s.s} in Upstox`,
-    sub: s.et ? 'Upstox Pro chart & order pad' : (s.isin ? 'Upstox stock page' : 'Upstox Pro'),
+    msg: `Opening ${s.s} in Kite`,
+    sub: s.et ? 'Kite chart' : 'Kite',
     durationMs: 2800,
   });
 }
@@ -1014,7 +1012,7 @@ function bindInteractions() {
       if (s && !s._anchor) {
         if (e.metaKey) {
           e.preventDefault();
-          openUpstoxStockTab(s, card);
+          openKiteStockTab(s, card);
           return;
         }
         copyStockCode(s.s, card);

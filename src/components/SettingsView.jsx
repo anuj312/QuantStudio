@@ -24,171 +24,118 @@ export default function SettingsView() {
           <a href="/app/orderblock" className="btn-ui">← Back to Order Block</a>
         </header>
 
-        <section className="card-section" id="upstoxSection" aria-labelledby="upstoxHeading">
+        <section className="card-section" id="kiteSection" aria-labelledby="kiteHeading">
           <div className="card-head">
-            <h2 id="upstoxHeading">Upstox API</h2>
-            <span id="upstoxStatusBadge" className="status-pill">Checking…</span>
+            <h2 id="kiteHeading">Zerodha Kite Connect</h2>
+            <span id="kiteStatusBadge" className="status-pill">Checking…</span>
           </div>
 
-          <p id="upstoxTokenMeta" className="help-text">
-            Use a <strong>1-Year Analytics Token</strong> below so you never have to log in or enter keys daily.
+          <p id="kiteMeta" className="help-text">
+            Paste today&apos;s access token. Kite access tokens expire every morning (around 06:00 IST).
           </p>
 
-          <form id="upstoxTokenForm" aria-labelledby="upstoxTokenHeading" method="POST" action="/api/upstox/token" noValidate>
+          <form id="kiteTokenForm" aria-labelledby="kiteTokenHeading" method="POST" action="/api/kite/token" noValidate>
             <div className="field full" style={{ marginBottom: '10px' }}>
-              <h3 id="upstoxTokenHeading" className="subhead">One-Time Login (1-Year Analytics Token)</h3>
-              <p id="upstoxTokenHelp" className="help-text">
-                This dashboard only reads market quotes, historical candles &amp; WebSocket ticks (no order placement).
-                Generate an <strong>Analytics Token</strong> once a year in{' '}
-                <a href="https://account.upstox.com/developer/apps" target="_blank" rel="noopener">
-                  Upstox Developer Apps → Analytics
-                </a>{' '}
-                and paste it below (no Static IP needed).
+              <h3 id="kiteTokenHeading" className="subhead">API Key &amp; Access Token</h3>
+              <p id="kiteTokenHelp" className="help-text">
+                This dashboard only reads quotes, historical candles and ticker data. It never places orders. Create an app in the{' '}
+                <a href="https://developers.kite.trade/apps" target="_blank" rel="noopener">
+                  Kite Connect developer console
+                </a>
+                , generate today&apos;s access token, and paste it here. Both values are saved to <code>.env</code> on this machine.
               </p>
             </div>
 
             <fieldset className="rule-group">
-              <legend className="visually-hidden">Upstox 1-Year Analytics Token</legend>
+              <legend className="visually-hidden">Kite Connect credentials</legend>
 
               <div className="field full">
-                <label htmlFor="upstoxAnalyticsToken">
-                  Analytics Access Token <span id="analyticsReqStar" aria-hidden="true">*</span>
+                <label htmlFor="kiteApiKey">API Key</label>
+                <input
+                  type="text"
+                  id="kiteApiKey"
+                  name="apiKey"
+                  className="control"
+                  minLength={6}
+                  placeholder="Paste Kite API key"
+                  autoComplete="off"
+                  autoCorrect="off"
+                  autoCapitalize="none"
+                  spellCheck={false}
+                  enterKeyHint="next"
+                  data-error="kiteKeyError"
+                />
+                <div id="kiteKeyError" className="error-msg">
+                  <span role="img" aria-label="Error">❌</span> Enter your Kite API key (at least 6 characters).
+                </div>
+              </div>
+
+              <div className="field full">
+                <label htmlFor="kiteAccessToken">
+                  Access Token <span id="kiteTokenReqStar" aria-hidden="true">*</span>
                 </label>
                 <div className="input-wrap">
                   <input
                     type="password"
-                    id="upstoxAnalyticsToken"
-                    name="token"
+                    id="kiteAccessToken"
+                    name="accessToken"
                     className="control"
                     required
-                    minLength={20}
-                    placeholder="Paste 1-Year Analytics Token"
+                    minLength={8}
+                    placeholder="Paste today's access token"
                     autoComplete="new-password"
                     autoCorrect="off"
                     autoCapitalize="none"
                     spellCheck={false}
                     enterKeyHint="done"
-                    aria-describedby="upstoxTokenHelp"
-                    data-error="upstoxTokenError"
+                    aria-describedby="kiteTokenHelp"
+                    data-error="kiteTokenError"
                   />
                   <button
                     type="button"
-                    id="toggleAnalyticsBtn"
+                    id="toggleKiteTokenBtn"
                     className="btn-ui"
                     aria-pressed="false"
-                    aria-label="Show Analytics Token"
-                    aria-describedby="toggleAnalyticsWarn"
+                    aria-label="Show Access Token"
+                    aria-describedby="toggleKiteTokenWarn"
                   >
                     Show
                   </button>
-                  <span id="toggleAnalyticsWarn" className="visually-hidden">
-                    Warning: this will display your Analytics Token on screen.
+                  <span id="toggleKiteTokenWarn" className="visually-hidden">
+                    Warning: this will display your access token on screen.
                   </span>
                 </div>
-                <div id="upstoxTokenError" className="error-msg">
-                  <span role="img" aria-label="Error">❌</span> Paste a valid Upstox Analytics Token (at least 20 characters).
+                <div id="kiteTokenError" className="error-msg">
+                  <span role="img" aria-label="Error">❌</span> Paste a valid Kite access token (at least 8 characters).
                 </div>
               </div>
             </fieldset>
 
             <div className="btn-row">
-              <button type="submit" id="upstoxSaveTokenBtn" className="btn-ui">Save 1-Year Token</button>
-              <button type="button" id="upstoxDisconnectBtn" className="btn-ui" hidden>Disconnect</button>
+              <button type="submit" id="kiteSaveBtn" className="btn-ui">Verify &amp; Save</button>
+              <a id="kiteLoginBtn" className="btn-ui" href="/api/kite/login" hidden>Login with Kite</a>
+              <button type="button" id="kiteDisconnectBtn" className="btn-ui" hidden>Disconnect</button>
             </div>
-            <div id="upstoxTokenStatusMsg" className="form-status" role="status" aria-live="polite" />
+            <div id="kiteStatusMsg" className="form-status" role="status" aria-live="polite" />
           </form>
 
-          <details id="upstoxOAuthDetails" className="oauth-disclosure">
+          <details id="kiteLoginDetails" className="oauth-disclosure">
             <summary>
-              Daily OAuth Login (API Key &amp; Secret · resets daily at 03:30 AM IST)
-              <span id="oauthKeysSummaryPill" className="summary-pill" />
+              Daily browser login (optional, needs KITE_API_SECRET)
+              <span id="kiteLoginPill" className="summary-pill" />
             </summary>
             <div className="disclosure-body">
               <p className="help-text">
-                Standard OAuth tokens expire every day at 03:30 AM IST per Upstox/SEBI rules. Your saved API Key &amp; Secret stay stored on this server — leave them blank to log in again with your saved keys, or paste new ones to update.
+                Add <code>KITE_API_SECRET</code> to <code>.env</code> and set your Kite app&apos;s Redirect URL to the address
+                below. <strong>Login with Kite</strong> then fetches today&apos;s access token for you. The secret never leaves this server.
               </p>
-
               <div className="field">
-                <label htmlFor="upstoxRedirectCode">
-                  Redirect URL (
-                  <a href="https://account.upstox.com/developer/apps/createapp" target="_blank" rel="noopener" style={{ color: 'var(--s-accent)' }}>
-                    Upstox App
-                  </a>
-                  )
-                </label>
+                <label htmlFor="kiteRedirectCode">Redirect URL</label>
                 <div className="redirect-row">
-                  <code id="upstoxRedirectCode">http://localhost:4600/api/upstox/callback</code>
+                  <code id="kiteRedirectCode">http://127.0.0.1:8000/api/kite/callback</code>
                   <button type="button" id="copyRedirectBtn" className="btn-ui">Copy</button>
                 </div>
               </div>
-
-              <form id="upstoxForm" aria-label="Upstox Daily OAuth Credentials" method="POST" action="/api/upstox/config" noValidate>
-                <fieldset className="rule-group">
-                  <legend className="visually-hidden">Upstox OAuth Credentials</legend>
-
-                  <div className="field full">
-                    <label htmlFor="upstoxApiKey">API Key</label>
-                    <input
-                      type="text"
-                      id="upstoxApiKey"
-                      name="apiKey"
-                      className="control"
-                      minLength={8}
-                      placeholder="Paste Upstox API Key"
-                      autoComplete="off"
-                      autoCorrect="off"
-                      autoCapitalize="none"
-                      spellCheck={false}
-                      enterKeyHint="next"
-                      data-error="upstoxKeyError"
-                    />
-                    <div id="upstoxKeyError" className="error-msg">
-                      <span role="img" aria-label="Error">❌</span> Enter a valid Upstox API Key (at least 8 characters).
-                    </div>
-                  </div>
-
-                  <div className="field full">
-                    <label htmlFor="upstoxApiSecret">API Secret</label>
-                    <div className="input-wrap">
-                      <input
-                        type="password"
-                        id="upstoxApiSecret"
-                        name="apiSecret"
-                        className="control"
-                        minLength={6}
-                        placeholder="Paste Upstox API Secret"
-                        autoComplete="current-password"
-                        autoCorrect="off"
-                        autoCapitalize="none"
-                        spellCheck={false}
-                        enterKeyHint="done"
-                        data-error="upstoxSecretError"
-                      />
-                      <button
-                        type="button"
-                        id="toggleSecretBtn"
-                        className="btn-ui"
-                        aria-pressed="false"
-                        aria-label="Show API Secret"
-                        aria-describedby="toggleSecretWarn"
-                      >
-                        Show
-                      </button>
-                      <span id="toggleSecretWarn" className="visually-hidden">
-                        Warning: this will display your API Secret on screen.
-                      </span>
-                    </div>
-                    <div id="upstoxSecretError" className="error-msg">
-                      <span role="img" aria-label="Error">❌</span> Enter a valid Upstox API Secret (at least 6 characters).
-                    </div>
-                  </div>
-                </fieldset>
-
-                <div className="btn-row">
-                  <button type="submit" id="upstoxConnectBtn" className="btn-ui">Save &amp; Login with Upstox</button>
-                </div>
-                <div id="upstoxStatusMsg" className="form-status" role="status" aria-live="polite" />
-              </form>
             </div>
           </details>
         </section>
@@ -335,7 +282,7 @@ export default function SettingsView() {
               </div>
 
               <div className="field full">
-                <label htmlFor="cfgWatchlist">Watchlist (comma-separated, blank = all 218)</label>
+                <label htmlFor="cfgWatchlist">Watchlist (comma-separated, blank = whole universe)</label>
                 <input
                   type="text"
                   id="cfgWatchlist"

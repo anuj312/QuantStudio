@@ -1,20 +1,20 @@
 {
-  "name": "tredye-flow-alerts",
-  "version": "1.0.0",
-  "description": "Order-flow reminder notifications from Tredye Pulse. Never places trades.",
+  "name": "kite-flow-alerts",
+  "version": "2.0.0",
+  "description": "Order-block & order-flow terminal for NSE F&O stocks on Zerodha Kite Connect. Read-only: never places trades.",
   "private": true,
   "engines": {
     "node": ">=22.5"
   },
   "scripts": {
-    "start": "node --env-file-if-exists=.env src/index.js",
-    "dev": "node --env-file-if-exists=.env src/index.js",
+    "start": "node --experimental-sqlite --disable-warning=ExperimentalWarning --env-file-if-exists=.env src/index.js",
+    "dev": "node --experimental-sqlite --disable-warning=ExperimentalWarning --env-file-if-exists=.env src/index.js",
     "build": "next build",
     "next:dev": "next dev -p 3000",
-    "demo": "node src/index.js --demo",
-    "dry-run": "node --env-file-if-exists=.env src/index.js --dry-run",
-    "test": "node --test test/engine.test.js test/fixes.test.js test/ob-backtest.test.js test/orderblock-rules.test.js",
-    "backtest:ob": "node --env-file-if-exists=.env scripts/backtest-ob.js"
+    "demo": "node --experimental-sqlite --disable-warning=ExperimentalWarning --env-file-if-exists=.env src/index.js --demo",
+    "dry-run": "node --experimental-sqlite --disable-warning=ExperimentalWarning --env-file-if-exists=.env src/index.js --dry-run",
+    "test": "node --experimental-sqlite --disable-warning=ExperimentalWarning --test test/engine.test.js test/fixes.test.js test/ob-backtest.test.js test/orderblock-rules.test.js test/kite.test.js",
+    "backtest:ob": "node --experimental-sqlite --disable-warning=ExperimentalWarning --env-file-if-exists=.env scripts/backtest-ob.js"
   },
   "dependencies": {
     "@fontsource/barlow-condensed": "^5.3.0",
@@ -25,7 +25,6 @@
     "gsap": "^3.15.1",
     "lucide": "^1.72.0",
     "next": "^16.4.6",
-    "protobufjs": "^8.8.1",
     "react": "^19.3.1",
     "react-dom": "^19.3.1",
     "ws": "^8.22.2"

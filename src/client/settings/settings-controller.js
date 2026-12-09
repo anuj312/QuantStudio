@@ -134,7 +134,7 @@
     );
   };
 
-  let upstoxSaved = false;
+  let kiteKeySaved = false;
 
   const setFormStatus = (el, text, kind = '') => {
     if (!el) return;
@@ -183,103 +183,86 @@
     }
   };
 
-  const renderUpstoxStatus = u => {
-    const section = document.getElementById('upstoxSection');
-    const badge = document.getElementById('upstoxStatusBadge');
-    const metaEl = document.getElementById('upstoxTokenMeta');
-    const keysPill = document.getElementById('oauthKeysSummaryPill');
-    const redirEl = document.getElementById('upstoxRedirectCode');
-    const tokenInput = document.getElementById('upstoxAnalyticsToken');
-    const keyInput = document.getElementById('upstoxApiKey');
-    const secretInput = document.getElementById('upstoxApiSecret');
-    const connectBtn = document.getElementById('upstoxConnectBtn');
-    const disBtn = document.getElementById('upstoxDisconnectBtn');
+  const renderKiteStatus = (k, st = {}) => {
+    const section = document.getElementById('kiteSection');
+    const badge = document.getElementById('kiteStatusBadge');
+    const metaEl = document.getElementById('kiteMeta');
+    const keyInput = document.getElementById('kiteApiKey');
+    const tokenInput = document.getElementById('kiteAccessToken');
+    const reqStar = document.getElementById('kiteTokenReqStar');
+    const loginBtn = document.getElementById('kiteLoginBtn');
+    const loginPill = document.getElementById('kiteLoginPill');
+    const disBtn = document.getElementById('kiteDisconnectBtn');
+    const redirEl = document.getElementById('kiteRedirectCode');
 
-    if (redirEl && u.redirectUri) redirEl.textContent = u.redirectUri;
-    if (keyInput && u.apiKeyPreview && u.hasApiKey) {
-      keyInput.placeholder = `Saved (${u.apiKeyPreview}) — leave blank to keep`;
+    const live = st.sourceMode === 'KITE_LIVE';
+    const connected = Boolean(k.active && k.connected && !k.tokenExpired);
+
+    if (redirEl && typeof location !== 'undefined' && location.origin) {
+      redirEl.textContent = location.origin + '/api/kite/callback';
     }
-    if (secretInput && u.configured) {
-      secretInput.placeholder = 'Saved on server — leave blank to keep';
-    }
-    if (keysPill) {
-      keysPill.className = 'summary-pill' + (u.configured ? ' ok' : '');
-      keysPill.textContent = u.configured
-        ? `Keys saved${u.apiKeyPreview ? ' (' + u.apiKeyPreview + ')' : ''}`
-        : 'Not set';
-    }
-    if (connectBtn) {
-      connectBtn.textContent = u.configured ? 'Login Today with Saved Keys' : 'Save Keys & Login with Upstox';
+    if (keyInput) {
+      keyInput.placeholder = k.hasApiKey
+        ? 'Saved (' + (k.apiKeyPreview || 'on server') + ') - leave blank to keep'
+        : 'Paste Kite API key';
+      keyInput.required = !k.hasApiKey;
     }
     if (tokenInput) {
-      const hasAnalyticsToken = Boolean(u.connected && u.tokenType === 'analytics');
-      tokenInput.placeholder = hasAnalyticsToken
-        ? 'Active 1-Year Analytics Token saved (paste a new one to replace)'
-        : 'Paste 1-Year Analytics Token';
-      tokenInput.required = !hasAnalyticsToken;
-      const reqStar = document.getElementById('analyticsReqStar');
-      if (reqStar) reqStar.hidden = hasAnalyticsToken;
+      tokenInput.placeholder = connected
+        ? 'Active token saved (paste a new one to replace)'
+        : "Paste today's access token";
+      tokenInput.required = !connected;
     }
-
-    if (section) section.classList.toggle('is-connected', Boolean(u.connected));
+    if (reqStar) reqStar.hidden = connected;
+    if (loginBtn) loginBtn.hidden = !k.canLogin;
+    if (loginPill) {
+      loginPill.className = 'summary-pill' + (k.canLogin ? ' ok' : '');
+      loginPill.textContent = k.canLogin ? 'Secret saved' : 'Not set';
+    }
+    if (section) section.classList.toggle('is-connected', connected);
 
     if (badge) {
-      let badgeCls = 'status-pill';
-      let badgeText = 'Not connected';
-      if (u.connected) {
-        badgeCls += ' ok';
-        if (u.tokenType === 'analytics') {
-          badgeText = `Connected · 1-Year Analytics Token${u.wsConnected ? ' · WS Live' : ''}`;
-        } else if (u.tokenType === 'daily_oauth') {
-          badgeText = `Connected · Daily OAuth${u.user?.userName ? ' · ' + u.user.userName : ''}${
-            u.wsConnected ? ' · WS Live' : ''
-          }`;
-        } else {
-          badgeText = `Connected${u.user?.userName ? ' · ' + u.user.userName : ''}${
-            u.wsConnected ? ' · WS Live' : ''
-          }`;
-        }
-      } else if (u.tokenExpired) {
-        badgeCls += ' err';
-        badgeText = 'Daily token expired · Paste 1-Year Token';
-      } else if (u.authFailed) {
-        badgeCls += ' err';
-        badgeText = 'Token rejected · Update Token';
-      } else if (u.configured) {
-        badgeCls += ' warn';
-        badgeText = 'API keys saved · Token needed';
+      let cls = 'status-pill';
+      let text = 'Not connected · demo data';
+      if (connected) {
+        cls += ' ok';
+        const who = k.user && (k.user.userName || k.user.userId) ? ' · ' + (k.user.userName || k.user.userId) : '';
+        const hist = k.history && k.history.total && k.history.loaded < k.history.total
+          ? ' · history ' + k.history.loaded + '/' + k.history.total
+          : '';
+        text = 'Connected' + who + (k.wsConnected ? ' · Ticker live' : '') + hist;
+      } else if (k.tokenExpired) {
+        cls += ' err';
+        text = 'Token expired or rejected · paste today\'s token';
+      } else if (k.hasApiKey && !k.hasToken) {
+        cls += ' warn';
+        text = 'API key saved · token needed';
+      } else if (k.hasToken && !live) {
+        cls += ' warn';
+        text = 'Token saved · MARKET_MODE is demo';
       }
-      badge.className = badgeCls;
-      badge.textContent = badgeText;
+      badge.className = cls;
+      badge.textContent = text;
     }
 
     if (metaEl) {
-      let metaText =
-        'Use a 1-Year Analytics Token below so you never have to log in or enter keys daily.';
+      let text = "Paste today's access token. Kite access tokens expire every morning (around 06:00 IST).";
       let isErr = false;
-      const expStr = formatIstTimestamp(u.expiresAt);
-      if (u.connected) {
-        if (u.tokenType === 'analytics') {
-          const daysTxt = u.expiresInDays !== null ? `${u.expiresInDays} days left` : 'Active';
-          metaText = `1-Year Analytics Token active · ${daysTxt}${expStr ? ` (expires ${expStr} IST)` : ''}. No daily login required.`;
-        } else if (expStr) {
-          metaText = `Daily OAuth session active · expires ${expStr} IST. Switch to an Analytics Token below to stop daily logins.`;
-        }
-      } else if (u.tokenExpired) {
+      if (connected) {
+        const missing = Array.isArray(k.missing) && k.missing.length
+          ? ' Not on NSE: ' + k.missing.join(', ') + '.'
+          : '';
+        text = 'Live Kite data for ' + (k.instrumentsMapped || 0) + ' stocks (' + (k.futuresMapped || 0) +
+          ' with futures OI).' + missing;
+      } else if (k.tokenExpired || k.lastError) {
         isErr = true;
-        metaText = `Your daily Upstox token expired${expStr ? ` at ${expStr} IST` : ''}. Upstox OAuth tokens reset every day at 03:30 AM IST — paste a 1-Year Analytics Token below once to avoid daily login.`;
-      } else if (u.authFailed && u.lastError) {
-        isErr = true;
-        metaText = `Upstox rejected the active token: ${u.lastError}`;
-      } else if (u.configured) {
-        metaText =
-          'Your API Key & Secret are already saved on this server. Paste a 1-Year Analytics Token below for one-time setup, or open Daily OAuth Login to re-authorize with saved keys.';
+        text = 'Kite is not connected: ' + (k.lastError || 'token rejected') + ' The board shows demo data until a valid token is saved.';
       }
       metaEl.className = 'help-text' + (isErr ? ' is-err' : '');
-      metaEl.textContent = metaText;
+      metaEl.textContent = text;
     }
 
-    if (disBtn) disBtn.hidden = !(u.connected || u.hasToken);
+    if (disBtn) disBtn.hidden = !(k.hasToken || connected);
   };
 
   const refreshState = async () => {
@@ -287,9 +270,9 @@
       const res = await fetch('/api/state', { cache: 'no-store' });
       if (!res.ok) return;
       const st = await res.json();
-      const u = st.upstox || {};
-      upstoxSaved = Boolean(u.hasApiKey && u.configured);
-      renderUpstoxStatus(u);
+      const k = st.kite || {};
+      kiteKeySaved = Boolean(k.hasApiKey);
+      renderKiteStatus(k, st);
 
       const cfg = st.config || {};
       const setVal = (id, val) => {
@@ -383,130 +366,88 @@
   initFxControls();
 
   const copyBtn = document.getElementById('copyRedirectBtn');
-  const upstoxStatus = document.getElementById('upstoxStatusMsg');
+  const kiteStatus = document.getElementById('kiteStatusMsg');
   if (copyBtn) {
     copyBtn.addEventListener('click', () => {
-      const txt =
-        document.getElementById('upstoxRedirectCode')?.textContent ||
-        'http://localhost:4600/api/upstox/callback';
+      const txt = document.getElementById('kiteRedirectCode')?.textContent || '';
       navigator.clipboard?.writeText(txt).catch(() => {});
       copyBtn.textContent = 'Copied!';
-      setFormStatus(upstoxStatus, 'Redirect URL copied to clipboard.', 'ok');
+      setFormStatus(kiteStatus, 'Redirect URL copied to clipboard.', 'ok');
       setTimeout(() => {
         copyBtn.textContent = 'Copy';
       }, 1500);
     });
   }
 
-  const analyticsToggle = bindSecretToggle('toggleAnalyticsBtn', 'upstoxAnalyticsToken', 'Analytics Token');
-  const secretToggle = bindSecretToggle('toggleSecretBtn', 'upstoxApiSecret', 'API Secret');
-  const analyticsInput = analyticsToggle?.input || document.getElementById('upstoxAnalyticsToken');
-  const secretInput = secretToggle?.input || document.getElementById('upstoxApiSecret');
+  const tokenToggle = bindSecretToggle('toggleKiteTokenBtn', 'kiteAccessToken', 'Access Token');
+  const tokenInput = tokenToggle?.input || document.getElementById('kiteAccessToken');
+  const keyInput = document.getElementById('kiteApiKey');
+  const tokenForm = document.getElementById('kiteTokenForm');
+  const saveBtn = document.getElementById('kiteSaveBtn');
 
-  const tokenForm = document.getElementById('upstoxTokenForm');
-  const tokenStatus = document.getElementById('upstoxTokenStatusMsg');
-  const saveTokenBtn = document.getElementById('upstoxSaveTokenBtn');
   const resetTokenControl = stillConnected => {
-    if (!tokenForm || !analyticsInput) return;
-    analyticsInput.required = !stillConnected;
+    if (!tokenForm || !tokenInput) return;
+    tokenInput.required = !stillConnected;
     tokenForm.reset();
-    analyticsToggle?.reset();
-    dirtyState.delete(analyticsInput);
-    updateFallbackClasses(analyticsInput, false);
-    syncAria(analyticsInput, false);
+    tokenToggle?.reset();
+    for (const el of [tokenInput, keyInput]) {
+      if (!el) continue;
+      dirtyState.delete(el);
+      updateFallbackClasses(el, false);
+      syncAria(el, false);
+    }
   };
 
-  if (tokenForm && analyticsInput) {
+  if (tokenForm && tokenInput) {
     tokenForm.addEventListener('submit', async e => {
       e.preventDefault();
-      analyticsInput.required = true;
+      tokenInput.required = true;
+      if (keyInput) keyInput.required = !kiteKeySaved;
       if (!validateFormOrFocus(tokenForm)) return;
 
-      if (saveTokenBtn) saveTokenBtn.disabled = true;
-      setFormStatus(tokenStatus, 'Verifying token with Upstox…');
+      if (saveBtn) saveBtn.disabled = true;
+      setFormStatus(kiteStatus, 'Verifying with Kite…');
       try {
-        const res = await fetch('/api/upstox/token', {
+        const res = await fetch('/api/kite/token', {
           method: 'POST',
           headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
-          body: JSON.stringify({ token: analyticsInput.value.trim() }),
+          body: JSON.stringify({
+            apiKey: keyInput?.value.trim() || undefined,
+            accessToken: tokenInput.value.trim(),
+          }),
         });
         const data = await res.json().catch(() => ({}));
         if (!res.ok || !data.ok) {
-          setFormStatus(tokenStatus, data.error || 'Token verification failed.', 'err');
+          setFormStatus(kiteStatus, data.error || 'Kite verification failed.', 'err');
           return;
         }
-        resetTokenControl(Boolean(data.status?.connected));
-        const days = data.status?.expiresInDays;
-        const msg =
-          days !== null && days !== undefined
-            ? `Token verified & saved (${days} days remaining). Live quotes & WebSocket starting.`
-            : 'Upstox token verified & saved. Live quotes & WebSocket starting.';
-        setFormStatus(tokenStatus, msg, 'ok');
+        resetTokenControl(true);
+        const who = data.user && (data.user.userName || data.user.userId);
+        setFormStatus(
+          kiteStatus,
+          'Kite token verified' + (who ? ' for ' + who : '') + ' and saved. Live quotes, ticker and history are starting.',
+          'ok'
+        );
         refreshState();
       } catch {
-        setFormStatus(tokenStatus, 'Network error contacting Upstox token verification endpoint.', 'err');
+        setFormStatus(kiteStatus, 'Network error contacting the Kite verification endpoint.', 'err');
       } finally {
-        if (saveTokenBtn) saveTokenBtn.disabled = false;
+        if (saveBtn) saveBtn.disabled = false;
       }
     });
   }
 
-  const upstoxForm = document.getElementById('upstoxForm');
-  const keyInput = document.getElementById('upstoxApiKey');
-  const connectBtn = document.getElementById('upstoxConnectBtn');
-  if (upstoxForm) {
-    upstoxForm.addEventListener('submit', async e => {
-      e.preventDefault();
-      const apiKey = keyInput?.value.trim() || '';
-      const apiSecret = secretInput?.value.trim() || '';
-
-      // Require keys only if none are saved yet, or if user started entering one
-      const needKeys = !upstoxSaved || Boolean(apiKey || apiSecret);
-      if (keyInput) keyInput.required = needKeys && (!upstoxSaved || Boolean(apiSecret));
-      if (secretInput) secretInput.required = needKeys && (!upstoxSaved || Boolean(apiKey));
-
-      if (!validateFormOrFocus(upstoxForm)) return;
-
-      const redirectUri =
-        document.getElementById('upstoxRedirectCode')?.textContent?.trim() ||
-        'http://localhost:4600/api/upstox/callback';
-      if (connectBtn) connectBtn.disabled = true;
-      setFormStatus(upstoxStatus, 'Saving Upstox keys & preparing login…');
-
-      try {
-        const res = await fetch('/api/upstox/config', {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({
-            apiKey: apiKey || undefined,
-            apiSecret: apiSecret || undefined,
-            redirectUri,
-          }),
-        });
-        const data = await res.json();
-        if (!data.ok || !data.authUrl) {
-          setFormStatus(upstoxStatus, 'Please enter both Upstox API Key and API Secret.', 'err');
-          if (connectBtn) connectBtn.disabled = false;
-          return;
-        }
-        window.location.href = data.authUrl;
-      } catch {
-        setFormStatus(upstoxStatus, 'Network error contacting Upstox setup endpoint.', 'err');
-        if (connectBtn) connectBtn.disabled = false;
-      }
-    });
-  }
-
-  const disBtn = document.getElementById('upstoxDisconnectBtn');
+  const disBtn = document.getElementById('kiteDisconnectBtn');
   if (disBtn) {
     disBtn.addEventListener('click', async () => {
-      await fetch('/api/upstox/disconnect', { method: 'POST' });
+      await fetch('/api/kite/disconnect', { method: 'POST' });
       resetTokenControl(false);
-      setFormStatus(tokenStatus, 'Upstox token cleared.', 'ok');
-      setFormStatus(upstoxStatus, '');
+      setFormStatus(kiteStatus, 'Kite access token cleared. The board is back on demo data.', 'ok');
       refreshState();
     });
   }
+
+  if (typeof setInterval === 'function') setInterval(refreshState, 15000);
 
   const rulesForm = document.getElementById('rulesForm');
   const rulesStatus = document.getElementById('rulesStatusMsg');

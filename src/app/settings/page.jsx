@@ -2,7 +2,7 @@ import React from 'react';
 import SettingsView from '../../components/SettingsView';
 
 export const metadata = {
-  title: 'Settings · Upstox API & Terminal',
+  title: 'Settings · Kite Connect & Terminal',
 };
 
 export default function SettingsPage() {

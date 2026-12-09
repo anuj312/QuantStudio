@@ -5,9 +5,7 @@
  * matching Tredye's exact `/api/orderflow` and `/api/orderflow/p{sh}` schemas.
  *
  * Used for:
- *  - Unit tests (`npm test`)
- *  - Dry-run verification (`npm run dry-run`)
- *  - Interactive demo replay in the dashboard when Tredye credentials aren't set yet
+ *  - Engine unit tests (`npm test`). The dashboard demo uses src/feed/demo-feed.js instead.
  */
 
 function buildBullishOBCandles(basePrice, obBot, obTop, finalLtp, baseTimeSec = 1762403100) {

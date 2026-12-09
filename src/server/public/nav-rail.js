@@ -101,7 +101,7 @@
           '<button type="button" class="rt-btn' + (curTheme === 'light' ? ' on' : '') + '" data-theme-set="light" title="Light theme" aria-label="Light theme">☀</button>' +
           '<button type="button" class="rt-btn' + (curTheme === 'dark' ? ' on' : '') + '" data-theme-set="dark" title="Dark theme" aria-label="Dark theme">☾</button>' +
         '</div>' +
-        '<a href="/app/settings" class="rail-item' + (isSettings ? ' active' : '') + '" id="obSettingsBtn" title="Settings · Upstox API &amp; Rules (/app/settings)" data-tip="Settings"' + (isSettings ? ' aria-current="page"' : '') + '>' +
+        '<a href="/app/settings" class="rail-item' + (isSettings ? ' active' : '') + '" id="obSettingsBtn" title="Settings · Kite Connect &amp; Rules (/app/settings)" data-tip="Settings"' + (isSettings ? ' aria-current="page"' : '') + '>' +
           '<span class="rail-ic" aria-hidden="true">' +
             '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">' +
               '<circle cx="12" cy="12" r="3"></circle>' +

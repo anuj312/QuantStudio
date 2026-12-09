@@ -21,7 +21,9 @@ const { getDirectionalFlowMetrics } = require('../src/engine/orderblock-ranking'
 const { AggressorTracker } = require('../src/engine/aggressor');
 const { createOutcomeSeed, advanceOutcome, buildEdgeReport } = require('../src/engine/outcomes');
 const { FlowStore } = require('../src/store/db');
-const { TredyeFlowService } = require('../src/index');
+const { FlowService } = require('../src/index');
+const { MarketState } = require('../src/market/market-state');
+const { DemoFeed } = require('../src/feed/demo-feed');
 const { createSampleDataset } = require('../data/sample-fixture');
 
 // ---------------------------------------------------------------- Fix 1
@@ -89,42 +91,41 @@ test('AggressorTracker.profile: buy/sell volume by price, binned over the traded
   assert.equal(t.profile('X', { now: ts + 86400000 }), null);
 });
 
-test('fix1: Upstox book ratio never overwrites buy_pct; reliable aggressor % does', () => {
-  const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'tredye-fix1-'));
-  const svc = new TredyeFlowService({ demo: true, dryRun: true, dbPath: path.join(tmp, 'f.db') });
-  try {
-    svc.state.stocksBySymbol.set('ABC', { symbol: 'ABC', ltp: 100, buy_pct: 58 });
-    // Book says 90% bids, aggressor tracker has no data yet → keep Tredye's trade-based 58
-    svc.mergeUpstoxTicks({ ABC: { ltp: 101, book_buy_pct: 90, imb: 80, tbq: 9000, tsq: 1000 } });
-    const s = svc.state.stocksBySymbol.get('ABC');
-    assert.equal(s.buy_pct, 58);
-    assert.equal(s.buy_pct_src, 'TREDYE');
-    assert.equal(s.book_buy_pct, 90);
-    assert.equal(s.imb, 80);
+test('fix1: the resting book never sets buy_pct; tick-classified aggressor volume does', () => {
+  const ms = new MarketState({ symbols: ['ABC'] });
+  const ts = Date.parse('2026-11-20T10:00:05+05:30');
+  const tick = (ltp, volume, bid, ask, dt, extra = {}) =>
+    ms.applyQuote(
+      'ABC',
+      { ltp, volume, depth: { buy: [{ price: bid, quantity: 1 }], sell: [{ price: ask, quantity: 1 }] }, lastTradeTime: ts + dt, ...extra },
+      { source: 'tick', nowMs: ts + dt + 500 }
+    );
+  // book says 90% bids, but no trade has been classified yet: no buy%
+  tick(100, 100, 99.9, 100.1, 0, { tbq: 9000, tsq: 1000 });
+  let s = ms.buildStock('ABC');
+  assert.equal(s.book_buy_pct, 90);
+  assert.equal(s.imb, 80);
+  assert.equal(s.buy_pct, null);
 
-    // Once the tracker is reliable, the aggressor share is used
-    const ts = Date.now();
-    const tr = svc.upstox.aggressor;
-    tr.minSamples = 2;
-    tr.update('ABC', { ltp: 100, vtt: 100, bid: 99.9, ask: 100.1, ts });
-    tr.update('ABC', { ltp: 99.9, vtt: 400, bid: 99.8, ask: 100.0, ts }); // SELL 300
-    tr.update('ABC', { ltp: 100.0, vtt: 500, bid: 99.9, ask: 100.1, ts }); // at prior ask → BUY 100
-    svc.mergeUpstoxTicks({ ABC: { ltp: 100, book_buy_pct: 90, imb: 80 } });
-    assert.equal(s.buy_pct, 25);
-    assert.equal(s.buy_pct_src, 'UPSTOX_AGGRESSOR');
+  tick(99.9, 400, 99.8, 100.0, 1000); // at the prior bid → SELL 300
+  tick(100.0, 500, 99.9, 100.1, 2000); // at the prior ask → BUY 100
+  s = ms.buildStock('ABC');
+  assert.equal(s.buy_pct, 25);
+  assert.equal(s.buy_pct_src, 'KITE_TICKS');
+  assert.equal(s.cvd, -200);
+  assert.equal(s.book_buy_pct, 90, 'book ratio is display-only and unchanged');
 
-    // buy_pct (25 → bear) and imb (80 → bull) are now independent inputs
-    const conf = evaluateConfluence({ ...s, vwap: 100, poc: 100, cvd: 0 });
-    assert.equal(conf.checks.find(c => c.key === 'buy_pct').state, 'BEAR');
-    assert.equal(conf.checks.find(c => c.key === 'imb').state, 'BULL');
-  } finally {
-    svc.store.close();
-  }
+  // buy_pct (25 → bear) and imb (80 → bull) are independent inputs
+  const conf = evaluateConfluence({ ...s, vwap: 100, poc: 100, cvd: 0 });
+  assert.equal(conf.checks.find(c => c.key === 'buy_pct').state, 'BEAR');
+  assert.equal(conf.checks.find(c => c.key === 'imb').state, 'BULL');
 });
 
-test('fix1: Upstox client source has no book-derived buy_pct', () => {
-  const src = fs.readFileSync(path.join(__dirname, '../src/upstox/client.js'), 'utf8');
-  assert.equal(/buy_pct:\s*buyPct/.test(src), false);
+test('fix1: market-state source has no book-derived buy_pct', () => {
+  const src = fs.readFileSync(path.join(__dirname, '../src/market/market-state.js'), 'utf8');
+  // buy_pct (not book_buy_pct) must never be assigned from the resting-book ratio
+  assert.equal(/(^|[^_])buy_pct:\s*bookBuyPct/m.test(src), false);
+  assert.match(src, /(^|[^_])buy_pct: buyPct/m);
   assert.match(src, /book_buy_pct/);
 });
 
@@ -293,7 +294,7 @@ test('fix5: live LTP fills horizons only when the poll is on time; old sessions 
 });
 
 test('fix5: DB round trip, migration of older alerts table, and edge report grouping', () => {
-  const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'tredye-fix5-'));
+  const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'kite-fix5-'));
   const dbPath = path.join(tmp, 'old.db');
   // Simulate an older DB without sector/source_mode columns
   const { DatabaseSync } = require('node:sqlite');
@@ -366,20 +367,27 @@ test('edge report: flat closes are neither win nor loss; out-of-session alerts a
 });
 
 test('live alerts are not evaluated while the market is closed; demo is exempt', async () => {
-  const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'tredye-mktgate-'));
-  const sample = createSampleDataset();
+  const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'kite-mktgate-'));
+  // a "live" Kite feed without the network: the synthetic market reported as mode 'kite'
+  const fakeKiteFeed = () => {
+    const f = new DemoFeed({ startMinute: 120 });
+    f.mode = 'kite';
+    f.start = async () => {
+      f._seedHistory();
+      return f.getStatus();
+    };
+    f.refreshQuotes = async () => 0;
+    return f;
+  };
   const make = nowIso => {
-    const svc = new TredyeFlowService({
+    const svc = new FlowService({
+      mode: 'kite',
       dryRun: true,
-      dbPath: path.join(tmp, `${nowIso.slice(0, 13)}.db`),
+      dbPath: path.join(tmp, nowIso.slice(0, 13) + '.db'),
       envPath: path.join(tmp, 'none.env'),
       now: () => Date.parse(nowIso),
+      feedFactory: fakeKiteFeed,
     });
-    // live source without the network: sample payload served as if from Tredye
-    svc.client.hasCredentials = () => true;
-    svc.client.fetchOrderFlow = async () => sample.orderflow;
-    svc.client.fetchOrderFlowShard = async sh => sample.shards[sh];
-    svc.upstox.isConnected = () => false;
     let evaluated = 0;
     const orig = svc.signals.evaluatePoll.bind(svc.signals);
     svc.signals.evaluatePoll = (...a) => { evaluated += 1; return orig(...a); };
@@ -389,12 +397,12 @@ test('live alerts are not evaluated while the market is closed; demo is exempt',
   const closed = make('2026-11-21T11:00:00+05:30');            // Saturday
   try {
     const r = await closed.svc.runPollCycle();
-    assert.equal(closed.svc.state.sourceMode, 'LIVE');
+    assert.equal(closed.svc.state.sourceMode, 'KITE_LIVE');
     assert.equal(r.alertsTriggered, 0);
     assert.equal(closed.evaluated(), 0);                        // no streaks built on stale data
     assert.equal(closed.svc.store.listFlowSnapshots(0).length, 0); // nothing recorded while closed
     assert.equal(closed.svc.getPublicState().alertsPaused, 'MARKET_CLOSED');
-  } finally { closed.svc.store.close(); }
+  } finally { closed.svc.stop(); closed.svc.store.close(); }
 
   const open = make('2026-11-20T11:00:00+05:30');              // Friday, in session
   try {
@@ -405,28 +413,27 @@ test('live alerts are not evaluated while the market is closed; demo is exempt',
     assert.equal(snaps[0].sessionDate, '2026-11-20');
     assert.ok(snaps[0].stocks.length > 0 && snaps[0].stocks[0].symbol);
     assert.equal(open.svc.getPublicState().alertsPaused, null);
-  } finally { open.svc.store.close(); }
+  } finally { open.svc.stop(); open.svc.store.close(); }
 
-  const demo = new TredyeFlowService({
+  const demo = new FlowService({
     demo: true, dryRun: true, dbPath: path.join(tmp, 'demo.db'), envPath: path.join(tmp, 'none.env'),
     now: () => Date.parse('2026-11-21T11:00:00+05:30'),
   });
-  demo.upstox.isConnected = () => false;                       // a saved Upstox token would make it live
   try {
     await demo.runPollCycle();
-    assert.equal(demo.state.sourceMode, 'DEMO_REPLAY');
-    assert.equal(demo.getPublicState().alertsPaused, null);   // demo replay works at any hour
-  } finally { demo.store.close(); }
+    assert.equal(demo.state.sourceMode, 'DEMO');
+    assert.equal(demo.getPublicState().alertsPaused, null);   // the demo works at any hour
+  } finally { demo.stop(); demo.store.close(); }
 });
 
 test('fix5: service creates outcomes only for live data and exposes /api/edge-report shape', () => {
-  const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'tredye-fix5svc-'));
-  const svc = new TredyeFlowService({ demo: true, dryRun: true, dbPath: path.join(tmp, 's.db') });
+  const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'kite-fix5svc-'));
+  const svc = new FlowService({ demo: true, dryRun: true, dbPath: path.join(tmp, 's.db') });
   try {
     const alert = { symbol: 'Q', type: 'IN_ZONE', side: 'BULL', title: 't', message: 'm', ltp: 50, createdAt: Date.now() };
     const id = svc.store.insertAlert(alert);
-    svc.store.insertOutcome(createOutcomeSeed(id, alert, 'UPSTOX_LIVE'));
-    svc.state.sourceMode = 'UPSTOX_LIVE';
+    svc.store.insertOutcome(createOutcomeSeed(id, alert, 'KITE_LIVE'));
+    svc.state.sourceMode = 'KITE_LIVE';
     svc.state.stocksBySymbol.set('Q', { symbol: 'Q', ltp: 51 });
     svc.updateAlertOutcomes();
     const rep = svc.getEdgeReport({ days: 7 });

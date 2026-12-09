@@ -176,15 +176,16 @@
     };
   }
 
+  // IST is a fixed UTC+05:30 offset (no DST), so plain arithmetic matches toLocaleTimeString
+  // ('HH:MM') without building a locale formatter on every call (this runs per order-block candidate).
   function formatISTTime(unixSecOrMs) {
     if (!unixSecOrMs) return '—';
     const ms = unixSecOrMs < 1e11 ? unixSecOrMs * 1000 : unixSecOrMs;
-    return new Date(ms).toLocaleTimeString('en-IN', {
-      timeZone: IST_TIMEZONE,
-      hour: '2-digit',
-      minute: '2-digit',
-      hour12: false,
-    });
+    if (!Number.isFinite(ms)) return '—';
+    const minOfDay = ((Math.floor((ms + IST_OFFSET_MS) / 60000) % 1440) + 1440) % 1440;
+    const hh = String(Math.floor(minOfDay / 60)).padStart(2, '0');
+    const mm = String(minOfDay % 60).padStart(2, '0');
+    return `${hh}:${mm}`;
   }
 
   const api = {
