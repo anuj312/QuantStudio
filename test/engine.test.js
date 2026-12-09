@@ -1155,7 +1155,7 @@ test('settings.js resets token validation state cleanly after saving a Kite acce
     clearTimeout,
     fetch: async (url, init) => {
       fetchCalls.push({ url, init });
-      if (url === '/api/state') return { ok: true, json: async () => statePayload };
+      if (url === '/api/state?lite=1') return { ok: true, json: async () => statePayload };
       if (url === '/api/kite/token') {
         statePayload = {
           sourceMode: 'KITE_LIVE',

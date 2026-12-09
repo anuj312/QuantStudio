@@ -267,7 +267,7 @@
 
   const refreshState = async () => {
     try {
-      const res = await fetch('/api/state', { cache: 'no-store' });
+      const res = await fetch('/api/state?lite=1', { cache: 'no-store' });
       if (!res.ok) return;
       const st = await res.json();
       const k = st.kite || {};

@@ -531,6 +531,57 @@ test('service: a rejected Kite token falls back to the labelled demo and reports
   }
 });
 
+test('bandwidth: SSE stream is gzipped, flushed per event and slim; /api/state?lite=1 skips the universe', async () => {
+  const http = require('node:http');
+  const zlib = require('node:zlib');
+  const { createDashboardServer } = require('../src/server/server');
+  const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'kite-gzip-'));
+  const svc = new FlowService({ demo: true, dryRun: true, dbPath: path.join(tmp, 'f.db'), envPath: path.join(tmp, 'none.env') });
+  const { server, broadcast } = createDashboardServer(svc);
+  svc.broadcast = broadcast;
+  try {
+    await svc.runPollCycle();
+    await new Promise(r => server.listen(0, '127.0.0.1', r));
+    const port = server.address().port;
+
+    const events = await new Promise((resolve, reject) => {
+      const req = http.get({ host: '127.0.0.1', port, path: '/api/events', headers: { 'Accept-Encoding': 'gzip' } }, res => {
+        assert.equal(res.headers['content-encoding'], 'gzip');
+        const gunzip = zlib.createGunzip();
+        let text = '';
+        gunzip.on('data', d => {
+          text += d;
+          // the initial event plus one broadcast must arrive without closing the stream
+          if ((text.match(/^event: state$/gm) || []).length >= 2) {
+            req.destroy();
+            resolve(text);
+          }
+        });
+        res.pipe(gunzip);
+        setTimeout(() => svc.broadcastState(), 100);
+      });
+      req.on('error', err => (err.code === 'ECONNRESET' ? null : reject(err)));
+      setTimeout(() => reject(new Error('SSE events not flushed')), 5000);
+    });
+    const first = JSON.parse(events.split('\n').find(l => l.startsWith('data: ')).slice(6));
+    assert.equal(first.sourceMode, 'DEMO');
+    assert.ok(first.lastPollAt);
+    assert.equal('universe' in first, false, 'stream state carries no ranked universe');
+    assert.ok(JSON.stringify(first).length < 20000);
+
+    const lite = await (await fetch(`http://127.0.0.1:${port}/api/state?lite=1`)).json();
+    assert.equal('universe' in lite, false);
+    assert.equal(lite.config.topN, svc.config.topN);
+    const full = await (await fetch(`http://127.0.0.1:${port}/api/state`)).json();
+    assert.ok(full.universe.length > 200);
+  } finally {
+    await new Promise(r => server.close(r));
+    svc.stop();
+    svc.store.close();
+    fs.rmSync(tmp, { recursive: true, force: true });
+  }
+});
+
 test('demo feed: every sector-map symbol is priced, ranked and gets bars; the session advances', async () => {
   const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'kite-demo-'));
   const svc = new FlowService({ demo: true, dryRun: true, dbPath: path.join(tmp, 'f.db'), envPath: path.join(tmp, 'none.env') });

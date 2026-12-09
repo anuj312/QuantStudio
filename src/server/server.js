@@ -22,11 +22,16 @@ function escapeHtml(value) {
 function createDashboardServer(appController) {
   const sseClients = new Set();
 
+  function sseWrite(res, event, data) {
+    res.write(`event: ${event}\ndata: ${JSON.stringify(data)}\n\n`);
+    // push the gzip block now instead of waiting for the compressor's buffer to fill
+    if (typeof res.flush === 'function') res.flush();
+  }
+
   function broadcast(event, data) {
-    const msg = `event: ${event}\ndata: ${JSON.stringify(data)}\n\n`;
     for (const client of sseClients) {
       try {
-        client.write(msg);
+        sseWrite(client, event, data);
       } catch {
         sseClients.delete(client);
       }
@@ -37,14 +42,12 @@ function createDashboardServer(appController) {
   app.disable('x-powered-by');
   app.set('etag', 'strong');
 
-  // Gzip / Deflate compression for all HTML, CSS, JS, fonts, and API JSON (skip SSE stream)
+  // Gzip / Deflate for HTML, CSS, JS, fonts, API JSON and the SSE stream (flushed per event).
+  // compression.filter only compresses compressible types, so text/event-stream is forced in.
   app.use(
     compression({
       threshold: 512,
-      filter: (req, res) => {
-        if (req.path === '/api/events') return false;
-        return compression.filter(req, res);
-      },
+      filter: (req, res) => req.path === '/api/events' || compression.filter(req, res),
     })
   );
 
@@ -63,19 +66,24 @@ function createDashboardServer(appController) {
 
   // SSE endpoint (real-time push)
   app.get('/api/events', (req, res) => {
+    // no `no-transform` here: it would stop the compression middleware from gzipping the stream
     res.writeHead(200, {
       'Content-Type': 'text/event-stream; charset=utf-8',
-      'Cache-Control': 'no-cache, no-transform',
+      'Cache-Control': 'no-cache',
       Connection: 'keep-alive',
     });
-    res.write(`event: state\ndata: ${JSON.stringify(appController.getPublicState())}\n\n`);
+    sseWrite(res, 'state', appController.getStreamState());
     sseClients.add(res);
     req.on('close', () => sseClients.delete(res));
   });
 
   // Full dashboard state
-  app.get('/api/state', (_req, res) => {
+  // ?lite=1 → status + config only (what the Settings page polls), without the ranked universe
+  app.get('/api/state', (req, res) => {
     res.set('Cache-Control', 'no-store');
+    if (String(req.query.lite || '') === '1') {
+      return res.json({ ...appController.getStreamState(), config: appController.config });
+    }
     res.json(appController.getPublicState());
   });
 

@@ -111,7 +111,7 @@ class FlowService {
     const feed = this.feedFactory(mode === 'kite' ? 'kite' : 'demo', this);
     this.feed = feed;
     feed.on('ticks', () => this.onFeedTicks());
-    feed.on('status', () => this.broadcast('state', this.getPublicState()));
+    feed.on('status', () => this.broadcastState());
     try {
       await feed.start(this.dryRun && feed.mode === 'demo' ? { autoAdvance: false } : undefined);
       if (feed.mode === 'kite') {
@@ -161,7 +161,7 @@ class FlowService {
       if (this.refreshFromFeed() > 0) {
         this.recomputeFromCurrentStocks();
         this.broadcast('tick', { ts: Date.now(), feed: this.feed.mode });
-        this.broadcast('state', this.getPublicState());
+        this.broadcastState();
       }
     }, 900);
     this.tickTimer.unref?.();
@@ -254,6 +254,32 @@ class FlowService {
           }
         : { lastError: null }),
     };
+  }
+
+  /**
+   * Slim state for the SSE stream (sent up to about once a second). The browser only reads the feed
+   * status and lastPollAt from it, then fetches the board via /api/ob/live/snapshot, so the full
+   * ranked universe (~1 MB) stays out of the stream. /api/state still returns everything.
+   */
+  getStreamState() {
+    return {
+      sourceMode: this.state.sourceMode,
+      marketMode: this.marketMode,
+      authStatus: this.state.authStatus,
+      kite: this.getKiteStatus(),
+      feed: this.feed ? this.feed.getStatus() : null,
+      lastError: this.state.lastError,
+      lastPollAt: this.state.lastPollAt,
+      nextPollAt: this.state.nextPollAt,
+      pollCount: this.state.pollCount,
+      market: getMarketStatus(),
+      alertsPaused: this.state.alertsPaused || null,
+      orderflowMeta: this.state.orderflowMeta,
+    };
+  }
+
+  broadcastState() {
+    this.broadcast('state', this.getStreamState());
   }
 
   getPublicState() {
@@ -601,7 +627,7 @@ class FlowService {
         this.state.lastOutcomeError = err.message;
       }
 
-      this.broadcast('state', this.getPublicState());
+      this.broadcastState();
       return {
         ok: true,
         sourceMode: this.state.sourceMode,
@@ -653,7 +679,7 @@ class FlowService {
     if (this.pollTimer && clean.pollIntervalSec !== undefined) {
       this.startPollLoop();
     }
-    this.broadcast('state', this.getPublicState());
+    this.broadcastState();
     return this.config;
   }
 
@@ -781,7 +807,7 @@ class FlowService {
       await this.startFeed('kite');
       this.runPollCycle({ manual: true }).catch(() => {});
     }
-    this.broadcast('state', this.getPublicState());
+    this.broadcastState();
     return {
       ok: true,
       user: profile ? { userId: profile.user_id || '', userName: profile.user_name || '' } : null,
@@ -806,7 +832,7 @@ class FlowService {
       await this.startFeed('demo');
       this.runPollCycle({ manual: true }).catch(() => {});
     }
-    this.broadcast('state', this.getPublicState());
+    this.broadcastState();
     return this.getKiteStatus();
   }
 
