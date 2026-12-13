@@ -162,9 +162,9 @@ function createDashboardServer(appController) {
   });
 
   const resultPage = (ok, title, body) =>
-    `<!doctype html><meta charset="utf-8"><body style="background:#04060A;color:#EEF3FA;font-family:-apple-system,sans-serif;padding:40px">` +
-    `<h2 style="color:${ok ? '#19E58C' : '#FF3B5C'}">${escapeHtml(title)}</h2><p>${escapeHtml(body)}</p>` +
-    `<a href="/app/orderblock" style="color:#19E58C">Open Order Block Terminal</a>` +
+    `<!doctype html><meta charset="utf-8"><body style="background:#080A0E;color:#EEF3FA;font-family:-apple-system,sans-serif;padding:40px">` +
+    `<h2 style="color:${ok ? '#26C281' : '#F0565E'}">${escapeHtml(title)}</h2><p>${escapeHtml(body)}</p>` +
+    `<a href="/app/orderblock" style="color:#26C281">Open Order Block Terminal</a>` +
     (ok ? `<script>setTimeout(function(){ window.location.href = '/app/orderblock'; }, 1600);</script>` : '') +
     `</body>`;
 

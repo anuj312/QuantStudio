@@ -183,11 +183,11 @@ function obHistory(ctx, s, g, K) {
     line(v.T2, `rgba(${rgb},${.9 * a})`, []);
     line(v.T1, `rgba(${SCHI[side]},${.9 * a})`, [1, 2]);
     line(v.E, `rgba(255,255,255,${.65 * a})`, []);
-    line(v.SL, `rgba(255,176,32,${.95 * a})`, [4, 3]);
+    line(v.SL, `rgba(242,169,59,${.95 * a})`, [4, 3]);
   });
   // the levels in between: from where each formed through NOW, in the colour of the setup's own level on that side
   (g.mids || []).forEach(m => {
-    const Y = sn(y(m.p)) + px / 2; ctx.strokeStyle = 'rgba(255,176,32,.62)'; ctx.setLineDash([2, 3]); ctx.lineWidth = px;
+    const Y = sn(y(m.p)) + px / 2; ctx.strokeStyle = 'rgba(242,169,59,.62)'; ctx.setLineDash([2, 3]); ctx.lineWidth = px;
     ctx.beginPath(); ctx.moveTo(sn(X(m.k)), Y); ctx.lineTo(g.nowX, Y); ctx.stroke(); ctx.setLineDash([]);
   });
   ctx.restore();
@@ -234,7 +234,7 @@ function obLabels(box, g) {
 // a leader from the line's start to a label that is not beside it: pulled in before the line (a setup marked at the
 // very end) or nudged off its line by a close neighbour
 function obLeaders(g, side) {
-  const st = { SL: 'rgba(255,176,32,.8)', E: 'rgba(255,255,255,.7)' };
+  const st = { SL: 'rgba(242,169,59,.8)', E: 'rgba(255,255,255,.7)' };
   return g.labs.map(o => {
     const cy = o.y + o.h / 2, ly = Math.round(o.ly) + .5, re = o.x + o.w;
     let d = '';
@@ -392,6 +392,13 @@ function obInspectorChart(parent, s, w, h, T, kk, stack) {
   const draw = () => {
     if (!box.isConnected || box.firstChild) return;
     const chip = chipSpec(s, T, true, h), inv = stack ? 1 : 1 / (S.s || 1);
+    if (!stack && T > 1) {   // desktop hover popup: price chips grow with the popup's text scale (user request: bigger popup chart)
+      const k = Math.min(T, 1.5), hMax = Math.floor((h - 5) / 4);
+      chip.fs *= k; chip.pfs *= k; chip.h = Math.min(hMax, Math.ceil(chip.fs + 5)); chip.fs = Math.min(chip.fs, chip.h - 3);
+      chip.pw = Math.ceil(chip.pfs * 1.5);
+      const mx = Math.max(...[s.L.T2, s.L.T1, s.L.E, s.L.SL].map(p => inr(p).length));
+      chip.w = Math.ceil(10 + chip.pw + 3 + mx * 0.6 * chip.fs * 0.98);
+    }
     buildChart(box, s, w, h, { x: 0, y: 0, vp: false, gutW: chip.w + 2, projW: 20, chip, compact: true, k: kk, T,
       padT: 3, padB: 3 + (stack ? 11 : Math.max(9 * T, 9 * inv)), timeAxis: true, vwapTag: false, legend: '', stack, mids: true });
   };

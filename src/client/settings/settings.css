@@ -7,9 +7,9 @@
 :root {
   color-scheme: light dark;
   --s-bg-light: #f4f6f9;
-  --s-bg-dark: #04060a;
+  --s-bg-dark: #080A0E;
   --s-panel-light: #ffffff;
-  --s-panel-dark: #0a0f17;
+  --s-panel-dark: #0E1117;
   --s-raised-light: #f8fafc;
   --s-raised-dark: #0f1622;
   --s-border-light: #cbd5e1;
@@ -19,11 +19,11 @@
   --s-muted-light: #475569;
   --s-muted-dark: #9aa8bd;
   --s-accent-light: #0e9f63;
-  --s-accent-dark: #19e58c;
+  --s-accent-dark: #26C281;
   --s-err-light: #c21d3c;
   --s-err-dark: #ff6b81;
   --s-err-bg-light: #fef2f4;
-  --s-err-bg-dark: rgba(255, 59, 92, 0.1);
+  --s-err-bg-dark: rgba(240, 86, 94, 0.1);
   --s-warn-light: #a86400;
   --s-warn-dark: #fcd34d;
 
@@ -547,3 +547,54 @@ fieldset.rule-group {
 [hidden] {
   display: none !important;
 }
+
+/* =====================================================================================
+   PRO DESK THEME — Settings & Edge
+   Same tokens as the terminal: charcoal surfaces, hairlines, amber for focus/primary.
+   ===================================================================================== */
+:root{
+  --s-bg-dark:#08090C; --s-panel-dark:#0E1116; --s-raised-dark:#141820; --s-border-dark:#20252E;
+  --s-ink-dark:#E7EAEF; --s-muted-dark:#A2AAB7; --s-accent-dark:#4FD39C; --s-err-dark:#F27C82; --s-warn-dark:#F2A93B;
+  --s-bg-light:#F3F4F6; --s-panel-light:#FFFFFF; --s-raised-light:#F6F7F9; --s-border-light:#D9DDE4;
+  --s-ink-light:#111827; --s-muted-light:#4B5563; --s-accent-light:#0B8A55; --s-warn-light:#9A5B00;
+  --s-focus-dark:#F2A93B; --s-focus-light:#B86E00;
+  --s-focus:var(--s-focus-light);
+  @media (prefers-color-scheme: dark){ --s-focus:var(--s-focus-dark); }
+}
+:root[data-theme="light"]{--s-focus:var(--s-focus-light)}
+:root[data-theme="dark"]{--s-focus:var(--s-focus-dark)}
+
+body.settings-page{font-size:14px;line-height:1.5;font-feature-settings:"tnum" 1,"ss01" 1}
+.settings-main{gap:14px;padding:24px 24px 56px}
+.settings-header{padding-bottom:14px;border-bottom:1px solid var(--s-border)}
+.settings-header h1{font-size:1.25rem;font-weight:650;letter-spacing:-.015em}
+.market-status-pill,.status-pill,.summary-pill{border-radius:4px;font-weight:600;letter-spacing:.01em}
+.card-section{border-radius:6px;padding:18px 20px;gap:12px;box-shadow:none}
+.card-head{padding-bottom:10px;border-bottom:1px solid var(--s-border)}
+.card-head h2{font-size:.95rem;font-weight:650;letter-spacing:-.005em}
+.subhead{font-weight:650}
+.help-text{color:var(--s-muted);line-height:1.55;max-width:72ch}
+.help-text a{color:var(--s-ink);text-decoration:underline;text-decoration-color:var(--s-focus);text-underline-offset:2px}
+.oauth-disclosure > summary{border-radius:4px}
+.redirect-row code{border-radius:4px;font-family:var(--f-num)}
+.field label{font-weight:600;color:var(--s-ink)}
+.control{border-radius:4px;background:var(--s-raised);font-family:var(--f-num);font-size:max(.95rem,1em)}
+.control:focus-visible{outline:none;border-color:var(--s-focus);box-shadow:0 0 0 3px color-mix(in srgb,var(--s-focus) 22%,transparent)}
+.btn-ui{border-radius:4px;min-height:38px;font-weight:600;letter-spacing:.005em}
+.btn-ui:hover{border-color:color-mix(in srgb,var(--s-ink) 30%,var(--s-border));color:var(--s-ink);background:color-mix(in srgb,var(--s-ink) 5%,var(--s-raised))}
+.btn-ui:focus-visible{outline:2px solid var(--s-focus);outline-offset:2px}
+/* primary actions (submit buttons) get the single amber fill */
+.btn-row button[type="submit"].btn-ui{background:var(--s-focus);border-color:var(--s-focus);color:#16110A}
+.btn-row button[type="submit"].btn-ui:hover{background:color-mix(in srgb,var(--s-focus) 88%,#fff);color:#16110A}
+.btn-ui.is-active{border-radius:4px}
+.fx-switch-track{border-radius:999px}
+.form-status{font-weight:500}
+
+/* Edge report */
+.kpi{border-radius:5px;background:var(--s-panel)}
+.kpi .k{letter-spacing:.03em;text-transform:none;font-weight:600}
+.kpi .v{font-size:22px;font-weight:600;letter-spacing:-.02em}
+table.edge th{text-transform:none;letter-spacing:.01em;font-size:12px;border-bottom-color:color-mix(in srgb,var(--s-ink) 22%,var(--s-border))}
+table.edge tbody tr:hover td{background:color-mix(in srgb,var(--s-ink) 4%,transparent)}
+.edge-controls select{border-radius:4px}
+.edge-controls select:focus-visible{outline:2px solid var(--s-focus);outline-offset:1px}

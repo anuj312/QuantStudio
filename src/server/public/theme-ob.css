@@ -4,29 +4,29 @@
 
 :root {
   color-scheme: light dark;
-  --bg: #04060A;
+  --bg: #080A0E;
   --bg-2: #070A10;
-  --panel: #0A0F17;
+  --panel: #0E1117;
   --raised: #0F1622;
   --hair: #1A2433;
   --grid: #121A26;
   --ink: #EEF3FA;
   --ink-2: #9AA8BD;
   --ink-3: #5E6C82;
-  --bull: #19E58C;
-  --bull-hi: #7CFFC4;
-  --bear: #FF3B5C;
-  --bear-hi: #FF9AA8;
-  --amber: #FFB020;
+  --bull: #26C281;
+  --bull-hi: #7BDCB0;
+  --bear: #F0565E;
+  --bear-hi: #F7A2A6;
+  --amber: #F2A93B;
   --vwap: #6FA3FF;
   --f-ui: 'Inter Tight', -apple-system, BlinkMacSystemFont, 'SF Pro Display', 'Segoe UI', Roboto, sans-serif;
   --f-num: 'JetBrains Mono', 'SF Mono', Menlo, Consolas, monospace;
 
   /* Map styles.css & journal.css variables to /app/orderblock tokens */
-  --bg-canvas: #04060A;
-  --bg-canvas-dark: #04060A;
-  --bg-surface-1: #0A0F17;
-  --bg-surface-1-dark: #0A0F17;
+  --bg-canvas: #080A0E;
+  --bg-canvas-dark: #080A0E;
+  --bg-surface-1: #0E1117;
+  --bg-surface-1-dark: #0E1117;
   --bg-surface-2: #0F1622;
   --bg-surface-2-dark: #0F1622;
   --border: #1A2433;
@@ -37,26 +37,26 @@
   --text-muted-dark: #9AA8BD;
   --text-subtle: #5E6C82;
   --text-subtle-dark: #5E6C82;
-  --up: #19E58C;
-  --up-dark: #19E58C;
-  --up-bg: rgba(25, 229, 140, 0.12);
-  --up-dim: rgba(25, 229, 140, 0.14);
-  --down: #FF3B5C;
-  --down-dark: #FF3B5C;
-  --down-bg: rgba(255, 59, 92, 0.12);
-  --dn: #FF3B5C;
-  --dn-dim: rgba(255, 59, 92, 0.14);
-  --brand: #19E58C;
-  --brand-dark: #19E58C;
-  --warn: #FFB020;
-  --gold: #FFB020;
-  --gold-dim: rgba(255, 176, 32, 0.14);
+  --up: #26C281;
+  --up-dark: #26C281;
+  --up-bg: rgba(38, 194, 129, 0.12);
+  --up-dim: rgba(38, 194, 129, 0.14);
+  --down: #F0565E;
+  --down-dark: #F0565E;
+  --down-bg: rgba(240, 86, 94, 0.12);
+  --dn: #F0565E;
+  --dn-dim: rgba(240, 86, 94, 0.14);
+  --brand: #26C281;
+  --brand-dark: #26C281;
+  --warn: #F2A93B;
+  --gold: #F2A93B;
+  --gold-dim: rgba(242, 169, 59, 0.14);
   --cyan: #6FA3FF;
   --text-hi: #EEF3FA;
   --text-mid: #9AA8BD;
   --text-lo: #5E6C82;
-  --bg-void: #04060A;
-  --bg-card: rgba(10, 15, 23, 0.94);
+  --bg-void: #080A0E;
+  --bg-card: rgba(14, 17, 23, 0.94);
   --bg-card-hover: rgba(15, 22, 34, 0.98);
   --border-subtle: #1A2433;
 }
@@ -120,9 +120,9 @@ body {
 :root:not([data-theme="light"]) body {
   background:
     radial-gradient(60vw 55vh at 85% 45%, rgba(70, 110, 200, 0.06), transparent 70%),
-    radial-gradient(40vw 30vh at 85% 22%, rgba(25, 229, 140, 0.045), transparent 70%),
-    radial-gradient(40vw 30vh at 85% 78%, rgba(255, 59, 92, 0.045), transparent 70%),
-    #04060A !important;
+    radial-gradient(40vw 30vh at 85% 22%, rgba(38, 194, 129, 0.045), transparent 70%),
+    radial-gradient(40vw 30vh at 85% 78%, rgba(240, 86, 94, 0.045), transparent 70%),
+    #080A0E !important;
 }
 
 /* Reserve space for the fixed Left Navigation Rail */
@@ -195,9 +195,9 @@ body.rail-expanded .ob-side-rail .rail-logo {
   height: 2.5px;
   border-radius: 2px;
 }
-.ob-side-rail .logo-bars .b1 { width: 17px; background: #19E58C; box-shadow: 0 0 6px rgba(25, 229, 140, 0.7); }
+.ob-side-rail .logo-bars .b1 { width: 17px; background: #26C281; box-shadow: 0 0 6px rgba(38, 194, 129, 0.7); }
 .ob-side-rail .logo-bars .b2 { width: 12px; background: #EEF3FA; }
-.ob-side-rail .logo-bars .b3 { width: 17px; background: #FF3B5C; box-shadow: 0 0 6px rgba(255, 59, 92, 0.7); }
+.ob-side-rail .logo-bars .b3 { width: 17px; background: #F0565E; box-shadow: 0 0 6px rgba(240, 86, 94, 0.7); }
 .ob-side-rail .rail-brand-lbl {
   font-weight: 700;
   font-size: 13px;
@@ -285,10 +285,10 @@ body.rail-expanded .ob-side-rail .rail-lbl {
   border-color: rgba(255, 255, 255, 0.1);
 }
 .ob-side-rail .rail-item.active {
-  color: #7CFFC4;
-  background: rgba(25, 229, 140, 0.14);
-  border-color: rgba(25, 229, 140, 0.45);
-  box-shadow: 0 0 12px rgba(25, 229, 140, 0.18);
+  color: #7BDCB0;
+  background: rgba(38, 194, 129, 0.14);
+  border-color: rgba(38, 194, 129, 0.45);
+  box-shadow: 0 0 12px rgba(38, 194, 129, 0.18);
 }
 body:not(.rail-expanded) .ob-side-rail .rail-item[data-tip]:hover::after {
   content: attr(data-tip);
@@ -435,3 +435,11 @@ body.rail-expanded .ob-side-rail .rail-theme-pill {
     padding: 6px 4px 10px;
   }
 }
+
+/* ===== PRO DESK THEME: shared shell (Settings / Edge) ===== */
+:root:not([data-theme="light"]){--bg:#08090C;--bg-2:#0B0D11;--panel:#0E1116;--raised:#141820;--hair:#20252E;--ink:#E7EAEF;--ink-2:#A2AAB7;--ink-3:#6B7482}
+:root:not([data-theme="light"]) .ob-side-rail{background:#0B0D11;border-right:1px solid #20252E;box-shadow:none}
+.ob-side-rail .rail-item,.ob-side-rail .rail-collapse{border-radius:5px}
+:root:not([data-theme="light"]) .ob-side-rail .rail-item.active{color:#FFD08A;background:rgba(242,169,59,.12);border-color:transparent;box-shadow:inset 2px 0 0 #F2A93B}
+:root[data-theme="light"] .ob-side-rail .rail-item.active{color:#8A5200;background:rgba(184,110,0,.10);border-color:transparent;box-shadow:inset 2px 0 0 #B86E00}
+.ob-side-rail .rail-item:focus-visible,.ob-side-rail .rt-btn:focus-visible{outline:2px solid #F2A93B;outline-offset:1px}

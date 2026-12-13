@@ -223,7 +223,7 @@ function drawTileCanvas(T, ms, fast) {
     if (ev || D.bar < 3) continue;
     // order seams
     if (look.notch) {
-      ctx.fillStyle = r.hot ? 'rgba(4,6,10,.38)' : 'rgba(4,6,10,.58)';
+      ctx.fillStyle = r.hot ? 'rgba(8,10,14,.38)' : 'rgba(8,10,14,.58)';
       for (let i = 0; i < r.nb.length; i++) { const x = r.nb[i]; if (x > bl - 4) break; ctx.fillRect(1 + x, r.y, 1, D.bar); }
       for (let i = 0; i < r.na.length; i++) { const x = r.na[i]; if (x > al - 4) break; ctx.fillRect(w - 2 - x, r.y, 1, D.bar); }
     }
@@ -334,7 +334,7 @@ function buildTile(M, T, parent, mode, defer) {
   const s = T.s, side = s.side; const pick = !!T.pick; const ev = !!s.event;
   const d = el('div', `tile ${T.key}${pick ? ' pk' : ''}${ev ? ' ev' : ''} ${side > 0 ? 'bu' : 'be'}`, parent);
   d.dataset.k = s.s; if (!s._anchor) d.title = ev ? `${s.s} · Click to copy code · ⌘+Click to open Kite chart` : `${s.s} · Bars = volume traded at each price today (5-min candles); brighter = 70% value area, POC = busiest price · ${tileSplitNote(s)} · Click to copy code · ⌘+Click to open Kite chart`;
-  d.style.setProperty('--sc', ev ? '255,176,32' : SC[side]); d.style.setProperty('--hi', ev ? '255,176,32' : SCHI[side]);
+  d.style.setProperty('--sc', ev ? '242,169,59' : SC[side]); d.style.setProperty('--hi', ev ? '242,169,59' : SCHI[side]);
   if (mode !== 'stack') css(d, { left: T.x, top: T.y, width: T.w, height: T.h });
   else css(d, { position: 'relative', width: '100%', height: T.h });
   const strength = Math.abs(2 * s.p - 1);
@@ -361,7 +361,7 @@ function buildTile(M, T, parent, mode, defer) {
   const sp = tilePlateSpec(T); T.sp = sp;
   const tkr = `<div class="tkr">${s.s}</div>`;
   const pc = `<div class="pc" style="font-size:${sp.pc0.toFixed(2)}px">${pctStr(s.c)}</div>`;
-  if (pick) pl.innerHTML = `<div class="row1"><div class="mg" style="width:${sp.mgW}px;height:${sp.mgW}px;font-size:${(sp.mgW / 2).toFixed(1)}px;background:linear-gradient(135deg,rgba(${SC[side]},.34),rgba(10,15,23,.92) 85%);border:1px solid rgba(${SC[side]},.5)">${monogram(s)}</div><div class="tw">${tkr}${pc}</div></div>`;
+  if (pick) pl.innerHTML = `<div class="row1"><div class="mg" style="width:${sp.mgW}px;height:${sp.mgW}px;font-size:${(sp.mgW / 2).toFixed(1)}px;background:linear-gradient(135deg,rgba(${SC[side]},.34),rgba(14,17,23,.92) 85%);border:1px solid rgba(${SC[side]},.5)">${monogram(s)}</div><div class="tw">${tkr}${pc}</div></div>`;
   else pl.innerHTML = tkr + pc;
   if (T.key === 'c1' || T.key === 'c2') {
     const sub = el('div', 'sub', pl);
@@ -663,7 +663,7 @@ function drawChartCanvas(ctx, s, g, opt) {
   // faint level guides across the candle area
   const guide = (p, col, dash) => { const Y = sn(y(p)) + px / 2; ctx.strokeStyle = col; ctx.setLineDash(dash); ctx.lineWidth = px; ctx.beginPath(); ctx.moveTo(x0, Y); ctx.lineTo(nowX, Y); ctx.stroke(); ctx.setLineDash([]); };
   if (C.hist) obHistory(ctx, s, g, K);
-  else { guide(L.T2, `rgba(${rgb},.16)`, [2, 4]); guide(L.T1, `rgba(${rgb},.11)`, [1, 4]); guide(L.SL, 'rgba(255,176,32,.16)', [4, 3]); }
+  else { guide(L.T2, `rgba(${rgb},.16)`, [2, 4]); guide(L.T1, `rgba(${rgb},.11)`, [1, 4]); guide(L.SL, 'rgba(242,169,59,.16)', [4, 3]); }
   // VWAP (clipped to the price area so it never runs through the time axis)
   ctx.save(); ctx.beginPath(); ctx.rect(x0, g.yT, nowX - x0, g.yB - g.yT); ctx.clip();
   ctx.strokeStyle = 'rgba(111,163,255,.72)'; ctx.setLineDash([3, 2]); ctx.lineWidth = Math.max(px, 1); ctx.beginPath();
@@ -743,7 +743,7 @@ function buildChart(parent, s, cw, ch, opt) {
     const lfs = (opt.stack || S.stacked) ? 10 : Math.max(9, 9 / S.s), rtxt = L.rr.toFixed(1) + 'R';
     if (rtxt.length * 0.6 * lfs <= pW - 2 && yb - ya >= lfs + 6) { const lab = el('div', 'rtag', rw, rtxt); css(lab, { fontSize: lfs + 'px', top: side > 0 ? 3 : 'auto', bottom: side > 0 ? 'auto' : 3 }); }
     const rk = el('div', 'ov pos', box); const ra = y(Math.max(L.E, L.SL)), rb = y(Math.min(L.E, L.SL));
-    css(rk, { left: pX, top: ra, width: pW, height: rb - ra, background: 'rgba(255,176,32,.13)', borderColor: 'rgba(255,176,32,.55)' });
+    css(rk, { left: pX, top: ra, width: pW, height: rb - ra, background: 'rgba(242,169,59,.13)', borderColor: 'rgba(242,169,59,.55)' });
   }
   // chips: dodged >= 14px apart in a fixed right column; leaders where displaced
   const CH = cs.h, SP = CH + (4 * CH + 7 <= ch ? 2 : 1);
@@ -758,14 +758,14 @@ function buildChart(parent, s, cw, ch, opt) {
   const over = items[3].y - maxY; if (over > 0) items.forEach(o => o.y -= over);
   items.forEach(o => o.y = C.hist ? o.ty : Math.round(o.y));
   // level lines + entry band + leaders (one svg, revealed with the levels)
-  const X0 = g.nowX, X1 = g.gutX - 2, cL = g.gutX + 1, st = { T2: `stroke="rgb(${rgb})"`, T1: `stroke="rgba(${SCHI[side]},.9)" stroke-dasharray="1 2"`, SL: 'stroke="rgba(255,176,32,.95)" stroke-dasharray="4 3"', E: 'stroke="rgba(255,255,255,.7)"' };
+  const X0 = g.nowX, X1 = g.gutX - 2, cL = g.gutX + 1, st = { T2: `stroke="rgb(${rgb})"`, T1: `stroke="rgba(${SCHI[side]},.9)" stroke-dasharray="1 2"`, SL: 'stroke="rgba(242,169,59,.95)" stroke-dasharray="4 3"', E: 'stroke="rgba(255,255,255,.7)"' };
   const yA = Math.round(y(L.eHi)), yB = Math.round(y(L.eLo));
   let sv = `<svg width="${cw}" height="${ch}" viewBox="0 0 ${cw} ${ch}"><rect x="${X0}" y="${yA}" width="${X1 - X0}" height="${Math.max(1, yB - yA)}" fill="rgba(255,255,255,.10)"/>` +
     `<path d="M${X0} ${yA + .5}H${X1}M${X0} ${yB - .5}H${X1}" stroke="rgba(255,255,255,.55)" stroke-width="1" fill="none"/>`;
   items.forEach(o => {
     const Y = Math.round(o.ty) + .5, moved = Math.abs(o.y - o.ty) > 1.5, xe = moved ? X1 - 5 : cL;
     if (o.k !== 'E') sv += `<path d="M${X0} ${Y}H${xe}" ${st[o.k]} stroke-width="1" fill="none"/>`;
-    if (moved) sv += `<path d="M${o.k === 'E' ? X1 - 9 : xe} ${Y}${o.k === 'E' ? 'H' + (X1 - 5) : ''}L${cL} ${o.y + .5}" stroke="${o.k === 'SL' ? 'rgba(255,176,32,.8)' : o.k === 'E' ? 'rgba(255,255,255,.7)' : `rgba(${SCHI[side]},.75)`}" stroke-width="1" fill="none"/>`;
+    if (moved) sv += `<path d="M${o.k === 'E' ? X1 - 9 : xe} ${Y}${o.k === 'E' ? 'H' + (X1 - 5) : ''}L${cL} ${o.y + .5}" stroke="${o.k === 'SL' ? 'rgba(242,169,59,.8)' : o.k === 'E' ? 'rgba(255,255,255,.7)' : `rgba(${SCHI[side]},.75)`}" stroke-width="1" fill="none"/>`;
   });
   if (g.labs) sv += obLeaders(g, side);
   const lv = el('div', 'ov lvl lvs', box, sv + '</svg>'); css(lv, { left: 0, top: 0, width: cw, height: ch });
@@ -801,8 +801,8 @@ function drawRail(ctx, s, w, h, g, ch0, ch1) {
     const inOB = p >= s.L.obLo - pr && p <= s.L.obHi + pr;
     const a = inOB ? 1 : .38; const L = 0.35 + 0.65 * r();
     const bid = (w - 2) * L * bias, ask = (w - 2) * L * (1 - bias);
-    ctx.fillStyle = `rgba(25,229,140,${a})`; ctx.fillRect(0, yy - 1.5, bid, 3);
-    ctx.fillStyle = `rgba(255,59,92,${a})`; ctx.fillRect(w - ask, yy - 1.5, ask, 3);
+    ctx.fillStyle = `rgba(38,194,129,${a})`; ctx.fillRect(0, yy - 1.5, bid, 3);
+    ctx.fillStyle = `rgba(240,86,94,${a})`; ctx.fillRect(w - ask, yy - 1.5, ask, 3);
     if (inOB) { ctx.fillStyle = `rgba(${rgb},.18)`; ctx.fillRect(0, yy - pitch / 2, w, pitch); }
   }
 }
@@ -907,7 +907,7 @@ function buildTicket(M, TK, parent, mode) {
   if (ls) css(ls, { top: stripTop });
   const mgS = big ? 32 : compact ? 22 : 26;
   const info = el('div', 'ab info', d); css(info, { left: infoX, top: infoY, width: infoW, height: infoH });
-  const mg = `<div class="mg" style="width:${mgS}px;height:${mgS}px;font-size:${big ? 14 : compact ? 11 : 12}px;background:linear-gradient(135deg,${sideCol(side, 'Deep')},#0A0F17)">${monogram(s)}</div>`;
+  const mg = `<div class="mg" style="width:${mgS}px;height:${mgS}px;font-size:${big ? 14 : compact ? 11 : 12}px;background:linear-gradient(135deg,${sideCol(side, 'Deep')},#0E1117)">${monogram(s)}</div>`;
   // the verb is the loudest control on the card: 14px (hero) / 13px, never under 12px real
   const pillFs = Math.max(big ? 14 : 13, 12 * inv), pillH = Math.round(Math.max(pillFs * 1.62, big ? 30 : 26));
   const pill = `<div class="pill" style="height:${pillH}px;font-size:${pillFs.toFixed(2)}px">${side > 0 ? 'BULLISH' : 'BEARISH'}</div>`;
@@ -949,7 +949,7 @@ function buildTicket(M, TK, parent, mode) {
     const a = L.SL, b = L.T2; const pos = p => (p - a) / (b - a) * 100;
     const seg = (p0, p1, bg, cls) => { const l = Math.min(pos(p0), pos(p1)), r = Math.max(pos(p0), pos(p1)); return `<i class="${cls || ''}" style="left:${l}%;width:${r - l}%;background:${bg}"></i>`; };
     const eNear = side > 0 ? L.eLo : L.eHi, eFar = side > 0 ? L.eHi : L.eLo;
-    bar.innerHTML = seg(L.SL, eNear, 'linear-gradient(90deg,rgba(255,176,32,.85),rgba(255,176,32,.55))', 'r0') + seg(L.eLo, L.eHi, 'rgba(255,255,255,.55)') + seg(eFar, L.T2, `linear-gradient(90deg,rgba(${rgb},.35),rgb(${rgb}))`, 'r1') +
+    bar.innerHTML = seg(L.SL, eNear, 'linear-gradient(90deg,rgba(242,169,59,.85),rgba(242,169,59,.55))', 'r0') + seg(L.eLo, L.eHi, 'rgba(255,255,255,.55)') + seg(eFar, L.T2, `linear-gradient(90deg,rgba(${rgb},.35),rgb(${rgb}))`, 'r1') +
       `<i class="tk" style="left:calc(${pos(L.E)}% - 1px);width:2px;top:-3px;bottom:-3px;background:#fff;box-shadow:0 0 6px #fff"></i><i class="tk" style="left:${pos(L.T1)}%;width:1px;top:-2px;bottom:-2px;background:rgba(255,255,255,.85)"></i>`;
   }
   fitLevels(TK);
@@ -1001,7 +1001,7 @@ function buildAnomaly(M, TK, parent, mode) {
   let mn = 1e9, mx = -1e9; for (let t = 0; t <= NT; t++) { mn = Math.min(mn, s.pct[t]); mx = Math.max(mx, s.pct[t]); }
   const X = t => t / NT * (sw - 4) + 1, Y = v => 2 + (mx - v) / (mx - mn) * (sh - 4);
   ctx.fillStyle = 'rgba(255,255,255,.08)'; ctx.fillRect(0, Math.round(Y(0)), sw, 1);
-  const xc = X(126); ctx.fillStyle = 'rgba(255,176,32,.22)'; ctx.fillRect(xc - 1.5, 0, 3, sh);
+  const xc = X(126); ctx.fillStyle = 'rgba(242,169,59,.22)'; ctx.fillRect(xc - 1.5, 0, 3, sh);
   const gr = ctx.createLinearGradient(0, 0, sw, 0); gr.addColorStop(0, COL.amber); gr.addColorStop(.33, COL.amber); gr.addColorStop(.37, COL.crash); gr.addColorStop(1, COL.crash);
   ctx.strokeStyle = gr; ctx.lineWidth = 1.4; ctx.lineJoin = 'round'; ctx.beginPath();
   for (let t = 0; t <= NT; t += 2) { t ? ctx.lineTo(X(t), Y(s.pct[t])) : ctx.moveTo(X(t), Y(s.pct[t])); } ctx.lineTo(X(NT), Y(s.pct[NT])); ctx.stroke();

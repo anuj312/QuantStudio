@@ -51,7 +51,7 @@ function phStatus(s) {
   return { t: 'HERD', c: 'hd' };
 }
 function phSideVars(e, side, ev) {
-  e.style.setProperty('--sc', ev ? '255,176,32' : SC[side]); e.style.setProperty('--hi', ev ? '255,176,32' : SCHI[side]); e.style.setProperty('--hot', ev ? '255,176,32' : SCHOT[side]);
+  e.style.setProperty('--sc', ev ? '242,169,59' : SC[side]); e.style.setProperty('--hi', ev ? '242,169,59' : SCHI[side]); e.style.setProperty('--hot', ev ? '242,169,59' : SCHOT[side]);
   return e;
 }
 
@@ -268,7 +268,7 @@ function phBuildMarket(B) {
   const g = el('div', 'schips', sw); g.style.gridTemplateColumns = `repeat(${B.geo.secCols},minmax(0,1fr))`;
   secs.forEach(x => {
     let strip = ''; for (let i = 0; i < x.n; i++) strip += `<i style="background:${i < x.adv ? 'rgba(30,158,110,.9)' : 'rgba(194,58,82,.75)'}"></i>`;
-    const c = el('button', 'chip ' + (x.chg > 0 ? 'up' : 'dn'), g, `<div class="r1"><span class="cap">${phEsc(x.sec)}</span><span class="v" style="color:${x.chg > 0 ? 'rgba(124,255,196,.8)' : 'rgba(255,154,168,.8)'}">${pctStr(x.chg)}</span></div><div class="strip">${strip}</div>`);
+    const c = el('button', 'chip ' + (x.chg > 0 ? 'up' : 'dn'), g, `<div class="r1"><span class="cap">${phEsc(x.sec)}</span><span class="v" style="color:${x.chg > 0 ? 'rgba(123,220,176,.8)' : 'rgba(247,162,166,.8)'}">${pctStr(x.chg)}</span></div><div class="strip">${strip}</div>`);
     c.type = 'button'; c.dataset.sec = x.sec; c.setAttribute('aria-label', `${x.sec} ${pctStr(x.chg)}, ${x.adv} of ${x.n} up`);
   });
   B.secChips = g;
@@ -484,13 +484,13 @@ function phLensDraw(L, hi) {
   L.list.forEach(s => {
     const x0 = L.notch[s.s], x1 = L.land[s.s]; if (x0 == null || x1 == null) return;
     const on = hi && hi.has(s.s); if (on) { lit.push(s); return; }
-    const c = s.event ? '255,176,32' : rgb, pk = !!s.pick;
+    const c = s.event ? '242,169,59' : rgb, pk = !!s.pick;
     ctx.strokeStyle = `rgba(${c},${pk ? .7 : .35})`; ctx.lineWidth = pk ? 1.2 : .75;
     ctx.beginPath(); ctx.moveTo(x0, slitY + 2); ctx.bezierCurveTo(x0, slitY + (rimY - slitY) * .5, x1, rimY - (rimY - slitY) * .45, x1, rimY); ctx.stroke();
   });
   lit.forEach(s => {
     const x0 = L.notch[s.s], x1 = L.land[s.s];
-    ctx.save(); ctx.globalAlpha = 1; ctx.shadowColor = `rgba(${s.event ? '255,176,32' : rgb},1)`; ctx.shadowBlur = 6 * k; ctx.strokeStyle = 'rgba(255,255,255,.95)'; ctx.lineWidth = 2;
+    ctx.save(); ctx.globalAlpha = 1; ctx.shadowColor = `rgba(${s.event ? '242,169,59' : rgb},1)`; ctx.shadowBlur = 6 * k; ctx.strokeStyle = 'rgba(255,255,255,.95)'; ctx.lineWidth = 2;
     ctx.beginPath(); ctx.moveTo(x0, slitY + 2); ctx.bezierCurveTo(x0, slitY + (rimY - slitY) * .5, x1, rimY - (rimY - slitY) * .45, x1, rimY); ctx.stroke(); ctx.restore();
   });
   // the slit: lit, with one notch per contender
@@ -498,7 +498,7 @@ function phLensDraw(L, hi) {
   ctx.fillStyle = `rgba(${hot},.9)`; ctx.fillRect(sx0 - 1, slitY - .5, sx1 - sx0 + 2, 1);
   L.list.forEach(s => {
     const x = L.notch[s.s], on = hi && hi.has(s.s);
-    ctx.fillStyle = on ? '#fff' : s.event ? 'rgba(255,176,32,.95)' : s.pick ? `rgba(${hot},1)` : `rgba(${rgb},.8)`;
+    ctx.fillStyle = on ? '#fff' : s.event ? 'rgba(242,169,59,.95)' : s.pick ? `rgba(${hot},1)` : `rgba(${rgb},.8)`;
     ctx.fillRect(Math.round(x * k) / k - .5, slitY - 4, 1, 8);
   });
   // the slit's crop brackets (the gate window's)
@@ -722,7 +722,7 @@ PH.drawOverlay = function (now) {
     ctx.lineJoin = 'round'; ctx.lineCap = 'round';
     if (h.kind === 'stock') {
       const s = M.bySym[h.sym]; if (!s) return;
-      const rgb = s.event ? '255,176,32' : SC[s.side], y = Gp.laneY(s.lane), len = ladderLen(M, s);
+      const rgb = s.event ? '242,169,59' : SC[s.side], y = Gp.laneY(s.lane), len = ladderLen(M, s);
       const segs = [threadPts(s, 0), s.sel ? [[590, y], [690, y]] : [[590, y], [592 + len, y]]];
       ctx.save(); ctx.strokeStyle = 'rgba(232,241,255,.28)'; ctx.lineWidth = u; ctx.setLineDash([2 * u, 3 * u]);
       ctx.beginPath(); ctx.moveTo(66, y); ctx.lineTo(690, y); ctx.stroke(); ctx.restore();
@@ -749,7 +749,7 @@ PH.drawOverlay = function (now) {
       ctx.restore();
     } else if (h.kind === 'anomaly') {
       const xs = 66 + 126 / NT * 524, y0 = Gp.Q(-1.1), q = ((now || 0) % 700) / 700;   // pulses like the desktop's (700 ms)
-      ctx.save(); ctx.globalCompositeOperation = 'lighter'; ctx.shadowColor = 'rgba(255,176,32,1)'; ctx.shadowBlur = 12 * k; ctx.fillStyle = `rgba(255,176,32,${(0.9 - 0.6 * q).toFixed(3)})`;
+      ctx.save(); ctx.globalCompositeOperation = 'lighter'; ctx.shadowColor = 'rgba(242,169,59,1)'; ctx.shadowBlur = 12 * k; ctx.fillStyle = `rgba(242,169,59,${(0.9 - 0.6 * q).toFixed(3)})`;
       ctx.fillRect(xs - 1.4 * u, y0, 2.8 * u, Gp.T1 + 8 - y0); ctx.fillRect(xs, Gp.T1 + 2.5, 590 - xs, 2.6 * u); ctx.restore();
     }
   } finally { G = g0; }
@@ -1261,7 +1261,7 @@ function phFxSwap() {
   }
   phFxSplitReactor();
   if (!PX.sprites || PX.theme !== PH.theme) {         // glow sprites carry the theme's colours (the light layer remaps them as drawn)
-    PX.sprites = { 1: glowSprite(SC[1], 5), '-1': glowSprite(SC[-1], 5), w: glowSprite('232,241,255', 6), a: glowSprite('255,176,32', 5) };
+    PX.sprites = { 1: glowSprite(SC[1], 5), '-1': glowSprite(SC[-1], 5), w: glowSprite('232,241,255', 6), a: glowSprite('242,169,59', 5) };
     PX.theme = PH.theme;
   }
   PX.flashes = []; PX.zc = null; PX.rev = null; PX.tq = []; PX.tnext = { 1: 0, '-1': 0 }; PX.bq = []; PX.bnext = { 1: 0, '-1': 0 }; PX.selKey = null;
@@ -1631,7 +1631,7 @@ PH.intro.flow = sec => {
     });
     if (pb && pb.event) {                                           // the event's crash column: amber double flash
       const t = T0 + TD * easeInv(easeInOutCubic, (xs - 66) / 524), rc = [xs - 2, Gp.Q(-1.1), 4, Gp.T1 + 8 - Gp.Q(-1.1)];
-      at(t, () => rect(rc, '255,176,32', 180, 0.9)); at(t + 260, () => rect(rc, '255,176,32', 180, 0.9));
+      at(t, () => rect(rc, '242,169,59', 180, 0.9)); at(t + 260, () => rect(rc, '242,169,59', 180, 0.9));
       at(t + 300, () => { const c = box.querySelector('.phcrash'); if (c) c.classList.add('in'); });
     }
     at(1650, () => {                                                // NOW
@@ -1645,7 +1645,7 @@ PH.intro.flow = sec => {
       M.lanes.forEach((s, k) => { if (s.sel || r() > 0.35) return; fl(686, Gp.laneY(k), 6, s.side > 0 ? '30,158,110' : '194,58,82', 220, 0.55, r() * 260); });
     });
     at(2300, () => {                                                // the contenders flash at their windows: the gate
-      M.selected.forEach((s, i) => fl(690, Gp.laneY(s.lane), 8, s.event ? '255,176,32' : SC[s.side], 160, 1, i * 4));
+      M.selected.forEach((s, i) => fl(690, Gp.laneY(s.lane), 8, s.event ? '242,169,59' : SC[s.side], 160, 1, i * 4));
       phPop(F.node.gate); F.cnt.gate.classList.add('cntpop'); phPopNode('gate');
       box.querySelectorAll('.gwin, .phwin').forEach(w => w.classList.add('in'));
     });
@@ -1667,7 +1667,7 @@ PH.intro.branch = sec => {
     });
     tw(90, 520, f => { L.cv.style.clipPath = `inset(0 0 ${(slitB * (1 - f)).toFixed(1)}px 0)`; }, PX_O3);   // the fibre front sweeps to the rim
     at(560, () => {                                                 // and lands
-      if (P) P.paths.forEach((pa, i) => { const e = pa.p.pts[pa.p.pts.length - 1]; P.fl.push({ x: e[0], y: e[1], r: pa.s.pick ? 9 : 6, rgb: pa.s.event ? '255,176,32' : SC[side], t0: performance.now() + i * 8, dur: 280, a: 0.8 }); });
+      if (P) P.paths.forEach((pa, i) => { const e = pa.p.pts[pa.p.pts.length - 1]; P.fl.push({ x: e[0], y: e[1], r: pa.s.pick ? 9 : 6, rgb: pa.s.event ? '242,169,59' : SC[side], t0: performance.now() + i * 8, dur: 280, a: 0.8 }); });
     });
   }, () => { L.cv.style.clipPath = ''; phSettle(L.el); PX.lensOn[side] = true; });
 };
@@ -1890,7 +1890,7 @@ function phLensStep(P, side, dt, now) {
     pt.d += 44 * dt / 1000;
     if (pt.d >= pa.p.L) {
       pt.d -= pa.p.L;
-      if (!hot || hot.has(pa.s.s)) { const e = pa.p.pts[pa.p.pts.length - 1]; P.fl.push({ x: e[0], y: e[1], r: 5, rgb: pa.s.event ? '255,176,32' : rgb, t0: now, dur: 240, a: 0.45 }); }
+      if (!hot || hot.has(pa.s.s)) { const e = pa.p.pts[pa.p.pts.length - 1]; P.fl.push({ x: e[0], y: e[1], r: 5, rgb: pa.s.event ? '242,169,59' : rgb, t0: now, dur: 240, a: 0.45 }); }
     }
     const q = pathAt(pa.p, pt.d), fade = Math.min(1, pt.d / 8, (pa.p.L - pt.d) / 8), sz = pa.s.pick ? 8.5 : 7;
     ctx.globalAlpha = Math.max(0, pt.a * fade * 0.85 * (hot && !hot.has(pa.s.s) ? 0.25 : 1));

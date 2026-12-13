@@ -12,7 +12,7 @@ body.stacked #stack{max-width:none;margin:0;padding:0;-webkit-touch-callout:none
 #stack button:focus-visible{outline:2px solid rgba(169,184,255,.8);outline-offset:1px}
 
 /* ---------- station nav (sticky) ---------- */
-#stack .phnav{position:sticky;top:0;z-index:40;height:44px;background:rgba(10,15,23,.82);-webkit-backdrop-filter:blur(12px) saturate(1.4);backdrop-filter:blur(12px) saturate(1.4);border-bottom:1px solid var(--hair)}
+#stack .phnav{position:sticky;top:0;z-index:40;height:44px;background:rgba(14,17,23,.82);-webkit-backdrop-filter:blur(12px) saturate(1.4);backdrop-filter:blur(12px) saturate(1.4);border-bottom:1px solid var(--hair)}
 #stack .phnavin{position:relative;max-width:760px;height:100%;margin:0 auto;display:flex;align-items:stretch;padding:0 4px 0 12px;box-sizing:border-box}
 #stack .phn{position:relative;flex:1 1 0;min-width:44px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;padding:0 2px;background:none;border:0;color:var(--ink-3);cursor:pointer;transition:color .2s}
 #stack .phn .c{display:flex;align-items:center;gap:3px;font:700 10px/1 var(--f-ui);letter-spacing:.1em;white-space:nowrap}
@@ -82,7 +82,7 @@ body.stacked #stack{max-width:none;margin:0;padding:0;-webkit-touch-callout:none
 #stack .phpick{position:relative;display:flex;align-items:center;gap:7px;height:48px;min-width:0;padding:0 8px 0 7px;border-radius:8px;text-align:left;cursor:pointer;overflow:hidden;
   border:1px solid rgba(var(--sc),.38);background:linear-gradient(135deg,rgba(var(--sc),.17),rgba(var(--sc),.04) 72%),var(--panel);transition:opacity .14s,box-shadow .14s}
 #stack .phpick .mg{position:relative;width:26px;height:26px;flex:none;border-radius:6px;display:flex;align-items:center;justify-content:center;font:700 12px/1 var(--f-tk);color:#fff;
-  background:linear-gradient(135deg,rgba(var(--sc),.5),rgba(10,15,23,.92) 85%);border:1px solid rgba(var(--sc),.5);overflow:hidden}
+  background:linear-gradient(135deg,rgba(var(--sc),.5),rgba(14,17,23,.92) 85%);border:1px solid rgba(var(--sc),.5);overflow:hidden}
 #stack .phpick .tw{display:flex;flex-direction:column;gap:4px;min-width:0}
 #stack .phpick .tk{display:block;font:700 15px/1 var(--f-tk);letter-spacing:.01em;color:var(--ink);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 #stack .phpick .ln{display:flex;align-items:baseline;gap:5px;white-space:nowrap}
@@ -200,7 +200,7 @@ body.stacked #stack{max-width:none;margin:0;padding:0;-webkit-touch-callout:none
 #stack .phsheet .phst .tri{width:7px;height:7px;fill:currentColor;margin-right:3px;vertical-align:0}
 #stack .phsheet .phst{flex:none;display:inline-flex;align-items:center;font:800 10px/1 var(--f-ui);letter-spacing:.1em;padding:4px 6px 3px;border-radius:4px;white-space:nowrap;background:rgba(var(--sc),.14);color:rgb(var(--hi));box-shadow:inset 0 0 0 1px rgba(var(--sc),.35)}
 #stack .phsheet .phst.hd{background:var(--raised);color:var(--ink-2);box-shadow:inset 0 0 0 1px var(--hair)}
-#stack .phsheet .phst.ev{background:rgba(255,176,32,.14);color:var(--amber);box-shadow:inset 0 0 0 1px rgba(255,176,32,.45)}
+#stack .phsheet .phst.ev{background:rgba(242,169,59,.14);color:var(--amber);box-shadow:inset 0 0 0 1px rgba(242,169,59,.45)}
 #stack .phsheet .phsecb{display:block;max-width:100%;padding:0;border:0;background:none;text-align:left;cursor:pointer}
 #stack .phsheet .phsecb u{text-decoration:underline dotted;text-underline-offset:2px;color:var(--ink-2)}
 #stack .phsheet .phpc{font:700 15px/1 var(--f-num);font-variant-numeric:tabular-nums}
@@ -273,7 +273,7 @@ body.stacked #stack{max-width:none;margin:0;padding:0;-webkit-touch-callout:none
 #stack .phscrim.on.half{background:rgba(2,4,8,.12)}
 #stack .phscrim.on.full{background:rgba(2,4,8,.5);pointer-events:auto}
 #stack .phloupe{position:fixed;left:0;top:0;z-index:70;display:flex;align-items:center;gap:8px;height:30px;padding:0 11px;border-radius:15px;white-space:nowrap;pointer-events:none;
-  background:rgba(10,15,23,.95);border:1px solid rgba(154,168,189,.25);box-shadow:0 8px 20px rgba(0,0,0,.5);opacity:0;transform:translateY(4px);transition:opacity .12s,transform .12s}
+  background:rgba(14,17,23,.95);border:1px solid rgba(154,168,189,.25);box-shadow:0 8px 20px rgba(0,0,0,.5);opacity:0;transform:translateY(4px);transition:opacity .12s,transform .12s}
 #stack .phloupe.on{opacity:1;transform:none}
 #stack .phloupe b{font:700 15px/1 var(--f-tk);color:var(--ink)}
 #stack .phloupe .pc{font:600 11px/1 var(--f-num)}
@@ -459,10 +459,10 @@ body.stacked #obTopControls { display: none; }
   background: rgba(232,241,255,.12); color: #FFFFFF; box-shadow: inset 0 0 0 1px rgba(232,241,255,.28);
 }
 #obTopControls .obc-pill.on[data-side="BULL"] {
-  background: rgba(25,229,140,.16); color: #7CFFC4; box-shadow: inset 0 0 0 1px rgba(25,229,140,.45), 0 0 10px rgba(25,229,140,.2);
+  background: rgba(38,194,129,.16); color: #7BDCB0; box-shadow: inset 0 0 0 1px rgba(38,194,129,.45), 0 0 10px rgba(38,194,129,.2);
 }
 #obTopControls .obc-pill.on[data-side="BEAR"] {
-  background: rgba(255,59,92,.16); color: #FF9AA8; box-shadow: inset 0 0 0 1px rgba(255,59,92,.45), 0 0 10px rgba(255,59,92,.2);
+  background: rgba(240,86,94,.16); color: #F7A2A6; box-shadow: inset 0 0 0 1px rgba(240,86,94,.45), 0 0 10px rgba(240,86,94,.2);
 }
 #obTopControls .obc-cnt {
   font: 700 9.5px/1 "JetBrains Mono",monospace; padding: 2px 4px; border-radius: 4px;

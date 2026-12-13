@@ -88,12 +88,12 @@ function buildFx() {
   const ctx = cv.getContext('2d'); ctx.setTransform(k, 0, 0, k, 0, 0);
   cv._x = 0; cv._y = 0; cv._w = w; cv._h = h; cv.id = 'cvFx';
   FX.cv = cv; FX.ctx = ctx; FX.fxScale = k;
-  FX.sprites = { 1: glowSprite(SC[1], 5), '-1': glowSprite(SC[-1], 5), w: glowSprite('232,241,255', 6), a: glowSprite('255,176,32', 5) };
+  FX.sprites = { 1: glowSprite(SC[1], 5), '-1': glowSprite(SC[-1], 5), w: glowSprite('232,241,255', 6), a: glowSprite('242,169,59', 5) };
   FX.flashSprites = {
     [SC[1]]: glowSprite(SC[1], 10),
     [SC[-1]]: glowSprite(SC[-1], 10),
     '232,241,255': glowSprite('232,241,255', 12),
-    '255,176,32': glowSprite('255,176,32', 10),
+    '242,169,59': glowSprite('242,169,59', 10),
   };
   FX.sweepStrip = FX.sweepStrip || buildSweepStrip();
   // particle paths
@@ -307,7 +307,7 @@ function drawBrush(ctx, now) {
   const h = FX.pinned || FX.hover; if (!h) return;
   if (h.kind === 'stock') {
     const s = M.bySym[h.sym]; if (!s) return; const ch = h.chain || (h.chain = chainFor(s));
-    const rgb = s.event ? '255,176,32' : SC[s.side];
+    const rgb = s.event ? '242,169,59' : SC[s.side];
     const y = ch.y;
     // crosshair A+B
     ctx.save(); ctx.strokeStyle = 'rgba(232,241,255,.28)'; ctx.lineWidth = 1; ctx.setLineDash([2, 3]); ctx.beginPath(); ctx.moveTo(66, Math.round(y) + .5); ctx.lineTo(690, Math.round(y) + .5); ctx.stroke(); ctx.setLineDash([]);
@@ -354,9 +354,9 @@ function drawBrush(ctx, now) {
   } else if (h.kind === 'anomaly') {
     const k = ((now - h.t0) % 700) / 700; const xs = 66 + 126 / NT * 524;
     ctx.save(); ctx.globalCompositeOperation = 'lighter';
-    ctx.fillStyle = `rgba(255,176,32,${(.25 - .12 * k).toFixed(3)})`;
+    ctx.fillStyle = `rgba(242,169,59,${(.25 - .12 * k).toFixed(3)})`;
     ctx.fillRect(xs - 5, G.Q(-1.1), 10, G.T1 + 8 - G.Q(-1.1));
-    ctx.fillStyle = `rgba(255,176,32,${(.9 - .6 * k).toFixed(3)})`;
+    ctx.fillStyle = `rgba(242,169,59,${(.9 - .6 * k).toFixed(3)})`;
     ctx.fillRect(xs - 1.5, G.Q(-1.1), 3, G.T1 + 8 - G.Q(-1.1)); ctx.fillRect(xs, G.T1 + 2.5, 590 - xs, 3); ctx.restore();
   }
 }
@@ -485,8 +485,8 @@ function startShow() {
   }
   // POLICYBZR streak flash at 11:21
   const xs = 66 + 126 / NT * 524; const tStreak = 400 + 1600 * easeInv(easeInOutCubic, (xs - 66) / 524);
-  at(tStreak, () => { FX.flashes.push({ rect: [xs - 2, G.Q(-1.1), 4, G.T1 + 8 - G.Q(-1.1)], rgb: '255,176,32', t0: performance.now(), dur: 180, a: .9 }); });
-  at(tStreak + 260, () => { FX.flashes.push({ rect: [xs - 2, G.Q(-1.1), 4, G.T1 + 8 - G.Q(-1.1)], rgb: '255,176,32', t0: performance.now(), dur: 180, a: .9 }); });
+  at(tStreak, () => { FX.flashes.push({ rect: [xs - 2, G.Q(-1.1), 4, G.T1 + 8 - G.Q(-1.1)], rgb: '242,169,59', t0: performance.now(), dur: 180, a: .9 }); });
+  at(tStreak + 260, () => { FX.flashes.push({ rect: [xs - 2, G.Q(-1.1), 4, G.T1 + 8 - G.Q(-1.1)], rgb: '242,169,59', t0: performance.now(), dur: 180, a: .9 }); });
   // NOW flash + clock
   at(1900, () => { addIn('#nowLine, #nowGlow, #nNow, .clock + .fade0'); nodeFlare('nNow'); FX.flashes.push({ rect: [586, G.T0 - 8, 9, G.T1 - G.T0 + 8], rgb: '232,241,255', t0: performance.now(), dur: 420, a: .5 }); });
   tw(1900, 300, f => { if (ck) ck.textContent = obClock().slice(0, Math.round(8 * f)); });
@@ -494,7 +494,7 @@ function startShow() {
   tw(2000, 600, f => { setClip(ladder, 584 + 118 * f); setClip(spine, 590 + 100 * f); }, x => 1 - Math.pow(1 - x, 3));
   // herd ghost impacts settle into the gate strip
   at(2320, () => { const r = mulberry32(11); M.lanes.forEach((s, k) => { if (s.sel || r() > .35) return; FX.flashes.push({ x: 686, y: G.laneY(k), r: 5, rgb: s.side > 0 ? '30,158,110' : '194,58,82', t0: performance.now() + r() * 260, dur: 220, a: .55 }); }); });
-  at(2550, () => { M.selected.forEach((s, i) => { const y = G.laneY(s.lane); FX.flashes.push({ x: 690, y, r: 7, rgb: s.event ? '255,176,32' : SC[s.side], t0: performance.now() + i * 4, dur: 160, a: 1 }); }); addIn('#nGate'); nodeFlare('nGate'); });
+  at(2550, () => { M.selected.forEach((s, i) => { const y = G.laneY(s.lane); FX.flashes.push({ x: 690, y, r: 7, rgb: s.event ? '242,169,59' : SC[s.side], t0: performance.now() + i * 4, dur: 160, a: 1 }); }); addIn('#nGate'); nodeFlare('nGate'); });
   // cones unroll from the gate, then the fibre front sweeps across the mosaic
   tw(2500, 420, f => { setClip(lens, 690 + 120 * f); setClip(spine, 690 + 120 * f); }, x => 1 - Math.pow(1 - x, 3));
   at(2920, () => { addIn('#nLens'); nodeFlare('nLens'); });
@@ -631,10 +631,10 @@ function inspectorHTML(s) {
     rows += `<div class="row"><span class="k">gate</span><span style="color:var(--ink-3)">below cut · no signal</span></div>`;
   } else rows += `<div class="row"><span class="k">status</span><span style="color:var(--amber)">EVENT RISK · NO TRADE</span></div>`;
   rows += '</div>';
-  return `<div class="h"><div class="mg" style="background:linear-gradient(135deg,${s.event ? '#6b4a10' : sideCol(s.side, 'Deep')},#0A0F17)">${monogram(s)}</div><div><div class="t">${s.s}</div><div class="n">${s.n} · ${s.sec}</div></div></div>${rows}`;
+  return `<div class="h"><div class="mg" style="background:linear-gradient(135deg,${s.event ? '#6b4a10' : sideCol(s.side, 'Deep')},#0E1117)">${monogram(s)}</div><div><div class="t">${s.s}</div><div class="n">${s.n} · ${s.sec}</div></div></div>${rows}`;
 }
 function inspectorSpark(parent, s, w, scale, h = 24, cls = '') {
-  const rgb = s.event ? '255,176,32' : SC[s.side];
+  const rgb = s.event ? '242,169,59' : SC[s.side];
   const { ctx } = localCanvas(parent, w, h, scale, cls);
   let mn = 1e9, mx = -1e9; for (let t = 0; t <= NT; t += 3) { mn = Math.min(mn, s.P[t]); mx = Math.max(mx, s.P[t]); }
   const yOf = v => 2 + (mx - v) / (mx - mn || 1) * (h - 4);
@@ -642,18 +642,20 @@ function inspectorSpark(parent, s, w, scale, h = 24, cls = '') {
   ctx.fillStyle = `rgba(${rgb},.12)`; ctx.lineTo(w - 3, h); ctx.lineTo(1, h); ctx.closePath(); ctx.fill();
   const ly = yOf(s.P[NT - (NT % 3)]); ctx.fillStyle = `rgb(${SCHOT[s.side > 0 ? 1 : -1]})`; ctx.beginPath(); ctx.arc(w - 3, ly, 1.8, 0, 7); ctx.fill();
 }
+/* hover-popup size: chart box (stage px, scaled by S.tx) and the text scale for its price chips / axis */
+const INSP_CHART_W = 504, INSP_CHART_H = 320, INSP_TEXT_K = 1.2;
 function showInspector(s, e) {
   const i = $('#inspector'); if (!i) return;
-  i.style.setProperty('--sc', s.event ? '255,176,32' : SC[s.side]);
+  i.style.setProperty('--sc', s.event ? '242,169,59' : SC[s.side]);
   if (i.dataset) i.dataset.side = s.event ? 'event' : (s.side > 0 ? 'bull' : 'bear');
   i.innerHTML = inspectorHTML(s);
-  inspectorSpark(i, s, Math.round(92 * S.tx), S.s * S.dpr, Math.round(18 * S.tx), 'spk');
+  inspectorSpark(i, s, Math.round(112 * S.tx), S.s * S.dpr, Math.round(22 * S.tx), 'spk');
   i.classList.toggle('wide', !!(s.L && !s.event));   // a popup with a full-day chart gets the room for it
-  obInspectorChart(i, s, Math.round(376 * S.tx), Math.round(238 * S.tx), S.tx, S.s * S.dpr, false);   // 238: 150 + the room the two-to-a-line stats freed, then +30% (user request)
+  obInspectorChart(i, s, Math.round(INSP_CHART_W * S.tx), Math.round(INSP_CHART_H * S.tx), S.tx * INSP_TEXT_K, S.s * S.dpr, false);   // enlarged popup chart (user request): was 376x238
   obLockNote(i);   // a locked preview: Access Locked on the chart, the Unlock line under it (terminal_locked.js)
   i._sym = s.s; i._cand = null; i._fixed = null;
-  i._boxW = i.offsetWidth || (i.classList.contains('wide') ? 420 : 330);
-  i._boxH = i.offsetHeight || 280;
+  i._boxW = i.offsetWidth || (i.classList.contains('wide') ? 540 : 400);
+  i._boxH = i.offsetHeight || 420;
   i.classList.add('on'); placeInspector(e);
 }
 /* ---- inspector placement: never on another ticket, never over the lit chain, always fully on-stage ----
@@ -685,8 +687,8 @@ function placeInspector(e) {
   const i = $('#inspector');
   if (!i || !e || !i.classList.contains('on')) return;
   const [x, y] = toStage(e);
-  const W = i._boxW || i.offsetWidth || (i.classList.contains('wide') ? 420 : 330);
-  const H = i._boxH || i.offsetHeight || 280;
+  const W = i._boxW || i.offsetWidth || (i.classList.contains('wide') ? 540 : 400);
+  const H = i._boxH || i.offsetHeight || 420;
   const M8 = 16;
   const GW = (G && G.W) || 1920;
   const Hd = (G && G.Hd) || 1080;

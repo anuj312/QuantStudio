@@ -1,21 +1,21 @@
 /* ================= stage core ================= */
 const COL = {
-  bull: '#19E58C', bullHi: '#7CFFC4', bullHot: '#C9FFE9', bullDeep: '#0E7A49', bullMute: '#1E9E6E',
-  bear: '#FF3B5C', bearHi: '#FF9AA8', bearHot: '#FFD3DC', bearDeep: '#A3172E', bearMute: '#C23A52',
-  spine: '#E8F1FF', nifty: '#F4F7FB', wall: '#2F6BFF', vwap: '#6FA3FF', neutral: '#3A4658', amber: '#FFB020', crash: '#FF6A4D', slate: '#4A5468',
+  bull: '#26C281', bullHi: '#7BDCB0', bullHot: '#C6F0DD', bullDeep: '#0E7A49', bullMute: '#1E9E6E',
+  bear: '#F0565E', bearHi: '#F7A2A6', bearHot: '#FCD6D8', bearDeep: '#A3172E', bearMute: '#C23A52',
+  spine: '#E8F1FF', nifty: '#F4F7FB', wall: '#2F6BFF', vwap: '#6FA3FF', neutral: '#3A4658', amber: '#F2A93B', crash: '#FF6A4D', slate: '#4A5468',
   ink: '#EEF3FA', ink2: '#9AA8BD', ink3: '#5E6C82', ink4: '#3F4B5E', hair: '#1A2433'
 };
-const SC = { 1: '25,229,140', '-1': '255,59,92' };
-const SCHI = { 1: '124,255,196', '-1': '255,154,168' };
-const SCHOT = { 1: '201,255,233', '-1': '255,211,220' };
+const SC = { 1: '38,194,129', '-1': '240,86,94' };
+const SCHI = { 1: '123,220,176', '-1': '247,162,166' };
+const SCHOT = { 1: '198,240,221', '-1': '252,214,216' };
 const sideCol = (side, k = '') => COL[(side > 0 ? 'bull' : 'bear') + k];
 const RAMP_A = {
   1: ramp([[0, '#05100C'], [.30, '#0A2B1F'], [.55, '#0F5E40'], [.80, '#1E9E6E'], [1, '#6FE0B4']]),
   '-1': ramp([[0, '#12060A'], [.30, '#3A0D17'], [.55, '#7E1A2C'], [.80, '#C23A52'], [1, '#F08A9C']])
 };
 const RAMP_C = {
-  1: ramp([[0, '#0B3A2D'], [.5, '#19E58C'], [1, '#C9FFE9']]),
-  '-1': ramp([[0, '#3E0C17'], [.5, '#FF3B5C'], [1, '#FFD3DC']])
+  1: ramp([[0, '#0B3A2D'], [.5, '#26C281'], [1, '#C6F0DD']]),
+  '-1': ramp([[0, '#3E0C17'], [.5, '#F0565E'], [1, '#FCD6D8']])
 };
 const FONT_UI = "'Inter Tight',-apple-system,'SF Pro Display','Segoe UI',Roboto,sans-serif";
 const FONT_NUM = "'JetBrains Mono','SF Mono',Menlo,Consolas,monospace";
@@ -179,7 +179,7 @@ function obPulsePaint(Z, f) {
   });
   const dot = d => {
     const s = d.s, sd = s.side, cx = at(d);
-    if (s.event) { x.fillStyle = 'rgba(255,176,32,.95)'; x.beginPath(); x.arc(cx, d.y, d.r, 0, 7); x.fill(); return; }
+    if (s.event) { x.fillStyle = 'rgba(242,169,59,.95)'; x.beginPath(); x.arc(cx, d.y, d.r, 0, 7); x.fill(); return; }
     x.save();
     if (s.pick) { x.shadowColor = `rgba(${SC[sd]},1)`; x.shadowBlur = 8 * k; x.fillStyle = '#fff'; }
     else if (s.sel) { x.shadowColor = `rgba(${SC[sd]},.9)`; x.shadowBlur = 5 * k; x.fillStyle = `rgb(${SCHI[sd]})`; }
@@ -405,10 +405,10 @@ function drawAxis(M, G, wrap) {
   // thermometer
   const x = 24, w = 6;
   ctx.save(); roundRect(ctx, x, G.T0, w, G.T1 - G.T0, 3); ctx.clip();
-  ctx.fillStyle = 'rgba(25,229,140,.55)'; ctx.fillRect(x, G.T0, w, G.yT - G.T0);
-  ctx.fillStyle = 'rgba(255,59,92,.55)'; ctx.fillRect(x, G.yT, w, G.T1 - G.yT);
-  ctx.fillStyle = 'rgba(124,255,196,.8)'; ctx.fillRect(x + w - 1, G.T0, 1, G.yT - G.T0);
-  ctx.fillStyle = 'rgba(255,154,168,.8)'; ctx.fillRect(x + w - 1, G.yT, 1, G.T1 - G.yT);
+  ctx.fillStyle = 'rgba(38,194,129,.55)'; ctx.fillRect(x, G.T0, w, G.yT - G.T0);
+  ctx.fillStyle = 'rgba(240,86,94,.55)'; ctx.fillRect(x, G.yT, w, G.T1 - G.yT);
+  ctx.fillStyle = 'rgba(123,220,176,.8)'; ctx.fillRect(x + w - 1, G.T0, 1, G.yT - G.T0);
+  ctx.fillStyle = 'rgba(247,162,166,.8)'; ctx.fillRect(x + w - 1, G.yT, 1, G.T1 - G.yT);
   ctx.restore();
   ctx.fillStyle = '#fff'; ctx.fillRect(x - 2, G.yT - 1.5, w + 4, 3);
   if (S.noText) return cv;
@@ -560,7 +560,7 @@ function drawPlume(M, G, wrap) {
     ctx.shadowColor = 'rgba(255,106,77,.9)'; ctx.shadowBlur = 10 * S.k; ctx.fillStyle = gg; ctx.fillRect(xs - 1, y0, 2, y1 - y0);
     ctx.fillRect(xs - 1, G.T1 + 3, 590 - xs, 2);
     ctx.restore();
-    ctx.fillStyle = 'rgba(255,176,32,.9)'; ctx.font = `700 ${8.5 * S.tx}px ${FONT_NUM}`; ctx.textAlign = 'left'; ctx.textBaseline = 'bottom';
+    ctx.fillStyle = 'rgba(242,169,59,.9)'; ctx.font = `700 ${8.5 * S.tx}px ${FONT_NUM}`; ctx.textAlign = 'left'; ctx.textBaseline = 'bottom';
     if (S.tier3 && !S.noText) ctx.fillText('⊘ ' + MINUS + Math.abs(pb.c).toFixed(2), xs + 5, G.T1 + 1);
   }
   if (!S.noText) {
@@ -682,13 +682,13 @@ function drawLadder(M, G, wrap) {
     if (s.sel) {
       const y = G.T0 + k * P + (P - sbh) / 2;
       const g = ctx.createLinearGradient(592, 0, 690, 0);
-      if (s.event) { g.addColorStop(0, 'rgba(163,23,46,.16)'); g.addColorStop(.6, 'rgba(255,106,77,.40)'); g.addColorStop(1, 'rgba(255,176,32,.55)'); }
+      if (s.event) { g.addColorStop(0, 'rgba(163,23,46,.16)'); g.addColorStop(.6, 'rgba(255,106,77,.40)'); g.addColorStop(1, 'rgba(242,169,59,.55)'); }
       else { const d = hexRgb(sideCol(s.side, 'Deep')); g.addColorStop(0, rgbStr(d, .22)); g.addColorStop(.45, rgba(sideCol(s.side), .40)); g.addColorStop(1, rgba(sideCol(s.side, 'Hi'), .55)); }
       ctx.fillStyle = g; ctx.fillRect(592, y, len, sbh);
       // hairline top edge catches the light (reads as a machined bar, not a smear)
       ctx.fillStyle = s.event ? 'rgba(255,196,120,.3)' : `rgba(${SCHOT[s.side]},.30)`; ctx.fillRect(604, y, len - 12, Math.min(0.7, sbh / 3));
       // hot tip cap
-      ctx.save(); ctx.shadowColor = s.event ? 'rgba(255,176,32,.9)' : rgba(sideCol(s.side), .9); ctx.shadowBlur = 5 * S.k;
+      ctx.save(); ctx.shadowColor = s.event ? 'rgba(242,169,59,.9)' : rgba(sideCol(s.side), .9); ctx.shadowBlur = 5 * S.k;
       ctx.fillStyle = s.event ? '#FFE3B0' : sideCol(s.side, 'Hot'); ctx.fillRect(592 + len - 2, y, 2, sbh); ctx.restore();
     } else {
       const y = G.T0 + k * P + (P - bh) / 2;
@@ -754,7 +754,7 @@ function drawLens(M, G, wrap, hi) {
   const cross = { 1: [], '-1': [] };
   M.selected.forEach(s => {
     const p = fibrePath(G, s); const pk = !!s.pick; const isHi = hi && hi === s.s;
-    const rgb = s.event ? '255,176,32' : SC[s.side];
+    const rgb = s.event ? '242,169,59' : SC[s.side];
     ctx.strokeStyle = isHi ? 'rgba(255,255,255,.95)' : `rgba(${rgb},${pk ? .7 : .35})`; ctx.lineWidth = isHi ? 2 : pk ? 1.2 : .75;
     ctx.beginPath(); ctx.moveTo(...p[0]); ctx.bezierCurveTo(...p[1], ...p[2], ...p[3]); ctx.stroke();
     // crossing at x=810
