@@ -595,13 +595,16 @@ function chipSpec(s, T, compact, chartH) {
 function chartGeom(s, cw, ch, opt) {
   const L = s.L, C = candles5(s);
   const vpW = opt.vp ? (opt.vpW || 20) : 0, x0 = vpW ? vpW + 4 : 3;
-  const gutX = cw - opt.gutW, nowX = Math.round(gutX - opt.projW), area = nowX - 3 - x0;
+  const gutX = cw - opt.gutW, endX = Math.round(gutX - opt.projW), area = endX - 3 - x0;
   const nFit = clamp(Math.floor(area / TK_PITCH), 36, C5N);
   let k0 = C5N - nFit;
   // never open the chart on the breakout candle: show a proper consolidation first, or start after it
   if (C.kub + 2 >= k0 && C.kub - k0 < 6) { const alt = Math.max(0, C.kub - 6); k0 = area / (C5N - alt) >= 3.4 ? alt : Math.min(C.kub + 3, C5N - 36); }
   if (C.real) k0 = C.off;
-  const n = C5N - k0, pitch = area / (C.real ? Math.max(n, 24) : n), xs = C.real ? x0 + area - n * pitch : x0;
+  // real candles sit on a fixed session timeline (user request): 09:15 at the left edge, 15:30 at the right, filling
+  // in from the left through the day; NOW follows the last candle. The page's own model keeps its fitted layout.
+  const n = C5N - k0, pitch = area / (C.real ? C5N : n), xs = x0;
+  const nowX = C.real ? Math.min(endX, Math.round(xs + n * pitch + Math.max(2, pitch * 0.4))) : endX;
   let lo = Math.min(L.SL, L.T2), hi = Math.max(L.SL, L.T2);
   for (let k = k0; k < C5N; k++) { lo = Math.min(lo, C.l[k]); hi = Math.max(hi, C.h[k]); }
   const rg = hi - lo, pmin = lo - rg * 0.02, pmax = hi + rg * 0.02;
@@ -609,7 +612,7 @@ function chartGeom(s, cw, ch, opt) {
   const yT = Math.max(opt.padT || 3, cp), yB = ch - Math.max(opt.padB || 3, cp);
   const y = p => yT + (pmax - p) / (pmax - pmin) * (yB - yT);
   const xl = k => xs + (k - k0) * pitch;
-  return { cw, ch, vpW, x0, gutX, nowX, projW: opt.projW, k0, n, pitch, pmin, pmax, yT, yB, y, xl, xc: k => xl(k) + pitch / 2, xt: t => xs + (t / 5 - k0) * pitch, C };
+  return { cw, ch, vpW, x0, gutX, nowX, endX, projW: opt.projW, k0, n, pitch, pmin, pmax, yT, yB, y, xl, xc: k => xl(k) + pitch / 2, xt: t => xs + (t / 5 - k0) * pitch, C };
 }
 function drawChartCanvas(ctx, s, g, opt) {
   const L = s.L, side = s.side, rgb = SC[side], hot = SCHOT[side], C = g.C, K = opt.k || 1, T = opt.T || 1;
@@ -620,9 +623,9 @@ function drawChartCanvas(ctx, s, g, opt) {
   ctx.fillStyle = 'rgba(255,255,255,.035)';
   for (let i = 1; i < 5; i++) ctx.fillRect(x0, sn(g.yT + (g.yB - g.yT) * i / 5), gutX - x0, hair);
   for (let m = 45; m < 375; m += 60) {
-    const k = C.real ? C.off + m / C.iv : m / 5; if (k <= k0) continue; const X = sn(g.xl(k)); if (X > nowX - 6) continue;
+    const k = C.real ? C.off + m / C.iv : m / 5; if (k <= k0) continue; const X = sn(g.xl(k)); const axEnd = C.real ? g.endX : nowX; if (X > axEnd - 6) continue;
     ctx.fillStyle = 'rgba(255,255,255,.04)'; ctx.fillRect(X, 0, hair, ch);
-    if (opt.timeAxis && X - x0 > 14 && nowX - X > 16 && (!C.real || ((m - 45) / 60) % Math.max(1, Math.ceil((opt.stack ? 38 : 28) / (60 / C.iv * pitch))) === 0)) { ctx.font = `500 ${opt.stack ? 10 : 7.5 * T}px ${FONT_NUM}`; ctx.fillStyle = 'rgba(122,138,160,.75)'; ctx.textAlign = 'center'; ctx.textBaseline = 'bottom'; ctx.fillText(C.real ? fmtMin(obOpenMin() + m) : hhmm(m), X, ch - 1); }
+    if (opt.timeAxis && X - x0 > 14 && axEnd - X > 16 && (!C.real || ((m - 45) / 60) % Math.max(1, Math.ceil((opt.stack ? 38 : 28) / (60 / C.iv * pitch))) === 0)) { ctx.font = `500 ${opt.stack ? 10 : 7.5 * T}px ${FONT_NUM}`; ctx.fillStyle = 'rgba(122,138,160,.75)'; ctx.textAlign = 'center'; ctx.textBaseline = 'bottom'; ctx.fillText(C.real ? fmtMin(obOpenMin() + m) : hhmm(m), X, ch - 1); }
   }
   // projection tint
   const pg = ctx.createLinearGradient(nowX, 0, gutX, 0); pg.addColorStop(0, `rgba(${rgb},.07)`); pg.addColorStop(1, `rgba(${rgb},.015)`);
@@ -716,7 +719,7 @@ function buildChart(parent, s, cw, ch, opt) {
   const box = el('div', 'chart', parent); css(box, { left: opt.x, top: opt.y, width: cw, height: ch });
   if (candles5(s).hist) opt = Object.assign({}, opt, { gutW: 2 });   // levels are labelled where they were marked, not stacked at the end
   const g = chartGeom(s, cw, ch, opt), C = g.C, y = g.y;
-  opt.legendW = Math.min(g.nowX - 8 - g.x0, (8 + `OI +00.0% · Δ ${lakh(s.delta)}`.length * 0.6 * 9.5 * T));
+  opt.legendW = Math.min(g.endX - 8 - g.x0, (8 + `OI +00.0% · Δ ${lakh(s.delta)}`.length * 0.6 * 9.5 * T));
   if (C.hist) { g.labs = obPlaceLabels(s, g, opt); if (opt.mids) obPlaceMids(s, g, opt); }   // popups: the levels in between too
   const { cv, ctx } = localCanvas(box, cw, ch, opt.k, ''); drawChartCanvas(ctx, s, g, opt);
   cv.className = 'cc';
@@ -735,12 +738,19 @@ function buildChart(parent, s, cw, ch, opt) {
       o.style.setProperty('--bc', SC[b.dir]); o.style.setProperty('--bh', SCHOT[b.dir]);
       // label: when it formed and what it is now; inside a tall block, else just outside it (above a supply
       // block, below a demand block, so it sits off the price that came from it)
-      if (xb - xa >= 46) {
+      if (xb - xa >= 46 && cw >= 400) {   // labels only where there is room (the popup chart), not on the small cards
         const t = fmtMin(obOpenMin() + (b.k - C.off) * C.iv), word = st === 'fresh' ? '' : st === 'tested' ? ' · tested' : ' · broken';
         const tg = el('span', 'tg', o, `${b.dir > 0 ? '▲' : '▼'} ${t}${word}`);
         const inside = yb - ya >= tfs + 4;
         css(tg, { fontSize: tfs + 'px', lineHeight: tfs + 'px' });
-        if (!inside) tg.classList.add(b.dir > 0 ? 'below' : 'above');
+        if (!inside) {
+          // outside a thin block: below a demand block, above a supply block, flipped if that would hit the time
+          // axis or the top edge
+          let side = b.dir > 0 ? 'below' : 'above';
+          if (side === 'below' && yb + tfs + 7 > g.yB) side = 'above';
+          else if (side === 'above' && ya - tfs - 7 < g.yT) side = 'below';
+          tg.classList.add(side);
+        }
       }
     });
   }
@@ -760,7 +770,7 @@ function buildChart(parent, s, cw, ch, opt) {
     b.style.animationDuration = (700 + rr() * 700) + 'ms'; b.style.setProperty('--hot', SCHOT[side]);
   }
   // position tool (hero): reward box E -> T2, risk box E -> SL (amber)
-  const pX = g.nowX + 3, pW = g.gutX - 3 - pX;
+  const pX = g.endX + 3, pW = g.gutX - 3 - pX;
   if (opt.pos && pW >= 12) {
     const rw = el('div', 'ov pos', box); const ya = y(Math.max(L.E, L.T2)), yb = y(Math.min(L.E, L.T2));
     css(rw, { left: pX, top: ya, width: pW, height: yb - ya, background: `rgba(${rgb},.15)`, borderColor: `rgba(${rgb},.6)` });
@@ -805,7 +815,7 @@ function buildChart(parent, s, cw, ch, opt) {
   // legend: build-up chip over OI / delta, in the empty left corner (top for BUY, bottom for SELL)
   if (opt.legend) {
     const lg = el('div', 'ovl lg2', box, opt.legend); const lx = g.x0 + 3;
-    css(lg, { left: lx, maxWidth: g.nowX - 5 - lx, top: side > 0 ? 3 : 'auto', bottom: side > 0 ? 'auto' : (opt.padB || 3) });
+    css(lg, { left: lx, maxWidth: g.endX - 5 - lx, top: side > 0 ? 3 : 'auto', bottom: side > 0 ? 'auto' : (opt.padB || 3) });
     const lOver = () => lg.scrollWidth > lg.clientWidth + 0.5; let gd = 30;
     while (lOver() && gd--) { let ch = false; lg.querySelectorAll('.buc,.oi').forEach(e => { const f = parseFloat(e.style.fontSize); const mn = 9 / (opt.stack ? 1 : S.s); if (f > mn) { e.style.fontSize = Math.max(mn, f - 0.25) + 'px'; ch = true; } }); if (!ch) break; }
     if (lOver()) { const dl = lg.querySelector('.dl'); if (dl) dl.style.display = 'none'; }   // never clip: drop the Δ part first
