@@ -438,7 +438,8 @@ class FlowService {
           // aggressor (trade-side) volume by price for the tile's buy/sell split; absent until
           // the live feed has classified volume for this symbol today
           const ag = marketState?.aggressor?.profile?.(c.symbol, { bins: 48, now: clockMs });
-          if (ag) item.x.a = ag;
+          // its own key: x.a is the ATR (a number) and the page's funnel paths are built from it
+          if (ag) item.x.ag = ag;
         }
       }
 

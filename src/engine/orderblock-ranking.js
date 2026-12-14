@@ -1,5 +1,7 @@
 'use strict';
 
+const { detectOrderBlocks } = require('./orderblocks');
+
 const IST_OFFSET_MS = 5.5 * 3600 * 1000;
 
 function round2(n) {
@@ -18,6 +20,40 @@ function istBarDate(bar) {
   return '';
 }
 
+/**
+ * Every order block on the chart's own candles, for drawing (not for alerts or ranking).
+ * Uses the same rules as the alert engine (detectOrderBlocks) on closed candles only, so a block
+ * does not appear and vanish with the forming candle. Packed per block as
+ * [dir (1 bull / -1 bear), base candle index, zone low, zone high, end index (-1 = still open), touched (0/1)].
+ * The end index is the first candle that closed through the block's far edge (the block is broken there).
+ * The page's own primary block (base candle kB, or any same-side block over its zone) is left out: the chart already draws it.
+ */
+function chartOrderBlocks(tail, bars, kB, primary = null, maxBlocks = 6) {
+  const closed = bars.length - 1;
+  if (closed < 8) return [];
+  const tuples = [];
+  for (let i = 0; i < closed; i++) {
+    const raw = tail[i] || {};
+    const ts = Number(raw.ts);
+    tuples.push([Number.isFinite(ts) && ts > 0 ? Math.floor(ts / 1000) : i, bars[i].o, bars[i].h, bars[i].l, bars[i].c, bars[i].v]);
+  }
+  const found = detectOrderBlocks(tuples, { maxBlocks: maxBlocks * 2 });
+  const out = [];
+  for (const ob of found) {
+    if (ob.i === kB) continue;
+    // a same-side block over the primary zone would just double the page's own OB box
+    if (primary && ob.bull === primary.bull && ob.bot <= primary.hi && ob.top >= primary.lo) continue;
+    let end = -1;
+    for (let j = ob.breakIdx + 1; j < closed; j++) {
+      if (ob.bull ? bars[j].c < ob.bot : bars[j].c > ob.top) { end = j; break; }
+    }
+    out.push([ob.bull ? 1 : -1, ob.i, round2(ob.bot), round2(ob.top), end, ob.mit ? 1 : 0]);
+  }
+  // open blocks first, then untouched, then the most recent
+  out.sort((a, b) => Number(a[4] >= 0) - Number(b[4] >= 0) || a[5] - b[5] || b[1] - a[1]);
+  return out.slice(0, maxBlocks);
+}
+
 function buildOrderBlockRealData(rawBars, { isBull, ltp, prevClose, quoteDate } = {}) {
   if (!Array.isArray(rawBars) || rawBars.length < 2) return null;
   const lastRaw = rawBars[rawBars.length - 1];
@@ -26,7 +62,8 @@ function buildOrderBlockRealData(rawBars, { isBull, ltp, prevClose, quoteDate } 
     return null;
   }
 
-  const bars = rawBars.slice(-75).map(b => ({
+  const tail = rawBars.slice(-75);
+  const bars = tail.map(b => ({
     o: Number(b.o),
     h: Number(b.h),
     l: Number(b.l),
@@ -137,6 +174,8 @@ function buildOrderBlockRealData(rawBars, { isBull, ltp, prevClose, quoteDate } 
     }
   }
 
+  const obs = chartOrderBlocks(tail, bars, kB, { bull: !!isBull, lo: obLo, hi: obHi });
+
   // Pullback / retest candle after kB nearest the zone
   let kd = n - 1;
   let nearestDist = Infinity;
@@ -208,6 +247,7 @@ function buildOrderBlockRealData(rawBars, { isBull, ltp, prevClose, quoteDate } 
       v,
       w,
       b: kB,
+      obs,
       g: kO,
       u: kub,
       f,
@@ -315,6 +355,7 @@ function compareOrderBlockCandidates(a, b, isBull, sort = 'MAX_GAINS') {
 
 module.exports = {
   buildOrderBlockRealData,
+  chartOrderBlocks,
   getDirectionalFlowMetrics,
   computeSetupScore,
   compareOrderBlockCandidates,

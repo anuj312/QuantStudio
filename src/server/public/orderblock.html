@@ -12,6 +12,8 @@
 <script defer src="/vendor/gsap.min.js"></script>
 <script defer src="/market-hours.js"></script>
 <script defer src="/static/ob/orderblock.js"></script>
+  <!-- premium look (restyle only): remove this line to go back to the original styling -->
+  <link rel="stylesheet" href="/premium.css">
 </head>
 <body>
 
@@ -79,6 +81,13 @@
         <option value="FLOW_SCORE">Strongest Flow</option>
       </select>
     </div>
+    <div class="ob-hist-pill" id="obHistPill" hidden role="status" aria-live="polite">
+      <span class="ob-hist-ico" aria-hidden="true"></span>
+      <span class="ob-hist-lbl" id="obHistLbl">History</span>
+      <span class="ob-hist-num" id="obHistNum">0/0</span>
+      <span class="ob-hist-bar" aria-hidden="true"><i id="obHistFill"></i></span>
+      <span class="ob-hist-eta" id="obHistEta"></span>
+    </div>
     <div class="ob-market-pill is-closed" id="obMarketStatus" role="status" aria-live="off" title="NSE session status (IST)">
       <span class="ob-mkt-state" id="obMarketState">Closed</span>
       <span class="ob-mkt-sep" aria-hidden="true">·</span>
@@ -90,6 +99,7 @@
     </div>
     <button type="button" id="obSyncBtn" class="ob-sync-btn" title="Refresh Live Data">↻</button>
   </div>
+  <div class="ob-hist-line" id="obHistLine" aria-hidden="true"><i></i></div>
 </header>
 
 <div id="atmo" aria-hidden="true"></div>

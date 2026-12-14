@@ -292,3 +292,65 @@
 :root[data-theme=light] #inspector{border-radius:var(--r-l);border-color:var(--hair);box-shadow:var(--shadow-pop)}
 :root[data-theme=light] #inspector::before{box-shadow:none}
 :root[data-theme=light] .ob-sync-btn:focus-visible,:root[data-theme=light] .obc-pill:focus-visible,:root[data-theme=light] .ob-side-rail .rail-item:focus-visible{outline:2px solid var(--acc);outline-offset:1px}
+
+/* ---- price tags, light theme ---- */
+:root[data-theme=light] .chart .chip2{background:linear-gradient(180deg,rgba(255,255,255,.98),rgba(var(--tag),.10)),#FFFFFF!important;
+  box-shadow:0 1px 0 rgba(255,255,255,.9) inset,0 4px 12px -5px rgba(15,23,42,.28),0 0 0 1px rgba(15,23,42,.03)!important}
+:root[data-theme=light] .chart .chip2::before{background:#FFFFFF}
+:root[data-theme=light] .chart .chip2 b{color:#FFFFFF;box-shadow:none}
+:root[data-theme=light] .chart .chip2 span{text-shadow:none}
+:root[data-theme=light] .chart .chip2.k-T2{--tag-ink:var(--sc);border-color:rgba(var(--sc),.85)!important;box-shadow:0 4px 12px -5px rgba(var(--sc),.45)!important}
+:root[data-theme=light] .chart .chip2.k-T2 span{color:rgb(var(--sc));filter:brightness(.75)}
+:root[data-theme=light] .chart .chip2.k-T1{--tag:var(--sc);background:linear-gradient(180deg,#FFFFFF,rgba(var(--sc),.06)),#FFFFFF!important}
+:root[data-theme=light] .chart .chip2.k-T1 b{background:rgba(var(--sc),.85)}
+:root[data-theme=light] .chart .chip2.k-T1 span{color:rgb(var(--sc));filter:brightness(.7)}
+:root[data-theme=light] .chart .chip2.k-E{--tag:28,38,64;border-color:rgba(28,38,64,.55)!important}
+:root[data-theme=light] .chart .chip2.k-E b{background:#1C2640;color:#FFFFFF}
+:root[data-theme=light] .chart .chip2.k-E span{color:#1C2640}
+:root[data-theme=light] .chart .chip2.k-SL{--tag:214,138,6;border-color:rgba(194,120,0,.7)!important}
+:root[data-theme=light] .chart .chip2.k-SL b{background:#D68A06;color:#FFFFFF}
+:root[data-theme=light] .chart .chip2.k-SL span{color:#9A5B00}
+
+/* ---- premium chart look, light theme ---- */
+:root[data-theme=light] #inspector{border-radius:14px;
+  background:radial-gradient(120% 55% at 0% 0%,rgba(var(--sc,70,84,106),.10),transparent 58%),linear-gradient(180deg,rgba(255,255,255,.985),rgba(248,250,253,.985));
+  border:1px solid rgba(15,23,42,.10);
+  box-shadow:inset 0 1px 0 #FFFFFF,0 28px 56px -22px rgba(15,23,42,.35),0 10px 22px -12px rgba(15,23,42,.18),0 0 0 1px rgba(15,23,42,.04),0 0 40px -16px rgba(var(--sc,70,84,106),.45);
+  -webkit-backdrop-filter:blur(14px) saturate(150%);backdrop-filter:blur(14px) saturate(150%)}
+:root[data-theme=light] #inspector .h{border-bottom:1px solid transparent;border-image:linear-gradient(90deg,rgba(var(--sc,70,84,106),.45),rgba(15,23,42,.08) 45%,transparent) 1}
+:root[data-theme=light] #inspector .h .mg{border-radius:9px;box-shadow:inset 0 1px 0 rgba(255,255,255,.35),0 6px 14px -6px rgba(var(--sc,70,84,106),.7)}
+:root[data-theme=light] #inspector .ichart,:root[data-theme=light] #stack .sheet .ichart{border-radius:11px;border:1px solid rgba(15,23,42,.09);
+  background:radial-gradient(85% 70% at 100% 0%,rgba(var(--sc),.09),transparent 62%),radial-gradient(70% 60% at 0% 100%,rgba(59,91,219,.05),transparent 62%),linear-gradient(180deg,#FCFDFE,#F3F6FA);
+  box-shadow:inset 0 1px 0 #FFFFFF,inset 0 0 0 1px rgba(255,255,255,.6),inset 0 -40px 50px -40px rgba(var(--sc),.14)}
+:root[data-theme=light] .ichart::before{background-image:radial-gradient(rgba(15,23,42,.10) .7px,transparent .8px)}
+:root[data-theme=light] .ticket .chart{border-radius:9px;background:radial-gradient(85% 70% at 100% 0%,rgba(var(--sc),.07),transparent 62%),linear-gradient(180deg,rgba(255,255,255,.85),rgba(246,248,251,.7));
+  box-shadow:inset 0 1px 0 #FFFFFF,inset 0 0 0 1px rgba(15,23,42,.07)}
+:root[data-theme=light] .ichart .chart .ob,:root[data-theme=light] .ticket .chart .ob{
+  background:linear-gradient(100deg,transparent 40%,rgba(255,255,255,.8) 50%,transparent 60%) 100% 0/300% 100% no-repeat,
+    repeating-linear-gradient(90deg,transparent 0 9px,rgba(var(--sc),.07) 9px 10px),
+    linear-gradient(90deg,rgba(var(--sc),.26),rgba(var(--sc),.10) 45%,rgba(var(--sc),.03));
+  border-color:rgba(var(--sc),.5);box-shadow:inset 0 1px 0 rgba(255,255,255,.8),0 6px 18px -10px rgba(var(--sc),.6)}
+:root[data-theme=light] .ichart .chart .ob::before,:root[data-theme=light] .ticket .chart .ob::before{background:rgb(var(--sc));box-shadow:0 0 8px rgba(var(--sc),.55);animation:none}
+:root[data-theme=light] .ichart .chart .ob::after,:root[data-theme=light] .ticket .chart .ob::after{border-top-color:rgba(var(--sc),.7);border-bottom-color:rgba(var(--sc),.4)}
+:root[data-theme=light] .ichart .chart .ob .t,:root[data-theme=light] .ticket .chart .ob .t{color:#FFFFFF!important;background:rgb(var(--sc));box-shadow:0 2px 8px -2px rgba(var(--sc),.7)}
+:root[data-theme=light] .chart .ob2{background:linear-gradient(90deg,rgba(var(--bc),.17),rgba(var(--bc),.05) 55%,transparent);border-color:rgba(var(--bc),.4);box-shadow:none;animation:none}
+:root[data-theme=light] .chart .ob2.tested{background:linear-gradient(90deg,rgba(var(--bc),.10),rgba(var(--bc),.03) 55%,transparent);border-color:rgba(var(--bc),.25)}
+:root[data-theme=light] .chart .ob2.broken{background:repeating-linear-gradient(135deg,rgba(var(--bc),.12) 0 1px,transparent 1px 5px);border-color:rgba(var(--bc),.35)}
+:root[data-theme=light] .chart .ob2 .tg{background:rgba(255,255,255,.95);color:rgb(var(--bc));filter:brightness(.8);box-shadow:0 1px 4px rgba(15,23,42,.12)}
+:root[data-theme=light] .ichart .chart .rl,:root[data-theme=light] .ticket .chart .rl{background:linear-gradient(90deg,transparent,rgba(var(--sc),.55));box-shadow:none}
+:root[data-theme=light] .ichart .chart .lvs svg{filter:none}
+:root[data-theme=light] .ichart .chart .lp,:root[data-theme=light] .ticket .chart .lp{
+  background:radial-gradient(circle at 35% 30%,#FFFFFF 0 20%,rgb(var(--sc)) 55%);
+  box-shadow:0 0 0 2px #FFFFFF,0 0 0 3.5px rgba(var(--sc),.55),0 4px 12px rgba(var(--sc),.55)}
+
+/* ---- history loading pill, light theme ---- */
+:root[data-theme=light] .ob-hist-pill{--hc:59,91,219;height:26px;background:linear-gradient(180deg,rgba(var(--hc),.08),rgba(var(--hc),.03)),#FFFFFF;border-color:rgba(var(--hc),.35);box-shadow:0 1px 3px rgba(15,23,42,.06);color:#334155}
+:root[data-theme=light] .ob-hist-pill.is-done{--hc:14,159,99}
+:root[data-theme=light] .ob-hist-pill.has-fail.is-done{--hc:194,120,0}
+:root[data-theme=light] .ob-hist-lbl{color:#1E293B}
+:root[data-theme=light] .ob-hist-bar{background:rgba(15,23,42,.08);box-shadow:none}
+:root[data-theme=light] .ob-hist-bar i{box-shadow:none}
+:root[data-theme=light] .ob-hist-eta{color:#64748B}
+:root[data-theme=light] .ob-hist-pill.has-fail .ob-hist-eta{color:#9A5B00}
+:root[data-theme=light] .ob-hist-line i{background:linear-gradient(90deg,rgba(59,91,219,0),rgb(59,91,219));box-shadow:0 0 8px rgba(59,91,219,.5)}
+:root[data-theme=light] .ob-hist-line.done i{background:linear-gradient(90deg,rgba(14,159,99,0),rgb(14,159,99));box-shadow:none}

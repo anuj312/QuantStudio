@@ -97,7 +97,7 @@ class KiteFeed extends EventEmitter {
       instrumentsMapped: 0,
       futuresMapped: 0,
       missing: [],
-      history: { loaded: 0, total: 0, failed: 0 },
+      history: { loaded: 0, total: 0, failed: 0, failedSymbols: [], cached: 0, startedAt: null, doneAt: null },
       tokenError: false,
       lastError: null,
     };
@@ -140,7 +140,7 @@ class KiteFeed extends EventEmitter {
       instrumentsMapped: s.instrumentsMapped,
       futuresMapped: s.futuresMapped,
       missing: s.missing,
-      history: { ...s.history },
+      history: { ...s.history, failedSymbols: [...(s.history.failedSymbols || [])] },
       lastError: s.lastError,
     };
   }
@@ -380,7 +380,7 @@ class KiteFeed extends EventEmitter {
       .symbols()
       .filter(s => this.state.get(s).token)
       .sort((a, b) => Number(!NIFTY50.has(a)) - Number(!NIFTY50.has(b)) || (a < b ? -1 : a > b ? 1 : 0));
-    this.status.history = { loaded: 0, total: order.length, failed: 0 };
+    this.status.history = { loaded: 0, total: order.length, failed: 0, failedSymbols: [], cached: Object.keys(cache).length, startedAt: Date.now(), doneAt: null };
     this.status.message = 'loading history';
     let sinceSave = 0;
     for (const sym of order) {
@@ -418,11 +418,13 @@ class KiteFeed extends EventEmitter {
           return;
         }
         this.status.history.failed += 1;
+        if (this.status.history.failedSymbols.length < 50) this.status.history.failedSymbols.push(sym);
         console.warn(`Kite history ${sym} failed: ${this.client.redact(err?.message || err)}`);
         this.state.seedBars(sym, []);
       }
     }
     this._writeJson(dailyName, cache);
+    this.status.history.doneAt = Date.now();
     this.status.phase = 'live';
     this.status.message = 'live';
     this.emit('status', this.getStatus());

@@ -333,7 +333,7 @@ function tileSplitNote(s) {
 function buildTile(M, T, parent, mode, defer) {
   const s = T.s, side = s.side; const pick = !!T.pick; const ev = !!s.event;
   const d = el('div', `tile ${T.key}${pick ? ' pk' : ''}${ev ? ' ev' : ''} ${side > 0 ? 'bu' : 'be'}`, parent);
-  d.dataset.k = s.s; if (!s._anchor) d.title = ev ? `${s.s} · Click to copy code · ⌘+Click to open Kite chart` : `${s.s} · Bars = volume traded at each price today (5-min candles); brighter = 70% value area, POC = busiest price · ${tileSplitNote(s)} · Click to copy code · ⌘+Click to open Kite chart`;
+  d.dataset.k = s.s; if (!s._anchor) d.ariaLabel = ev ? `${s.s} · Click to copy code · ⌘+Click to open Kite chart` : `${s.s} · Bars = volume traded at each price today (5-min candles); brighter = 70% value area, POC = busiest price · ${tileSplitNote(s)} · Click to copy code · ⌘+Click to open Kite chart`;
   d.style.setProperty('--sc', ev ? '242,169,59' : SC[side]); d.style.setProperty('--hi', ev ? '242,169,59' : SCHI[side]);
   if (mode !== 'stack') css(d, { left: T.x, top: T.y, width: T.w, height: T.h });
   else css(d, { position: 'relative', width: '100%', height: T.h });
@@ -720,6 +720,30 @@ function buildChart(parent, s, cw, ch, opt) {
   if (C.hist) { g.labs = obPlaceLabels(s, g, opt); if (opt.mids) obPlaceMids(s, g, opt); }   // popups: the levels in between too
   const { cv, ctx } = localCanvas(box, cw, ch, opt.k, ''); drawChartCanvas(ctx, s, g, opt);
   cv.className = 'cc';
+  // the session's other order blocks (the active one is the OB box below): each from its base candle to the
+  // candle that broke it, or on through NOW while it holds. Styled in CSS by direction (.bull / .bear) and state
+  // (.fresh untouched, .tested price came back into it, .broken a candle closed through it).
+  if (C.obs && C.obs.length) {
+    const tfs = (opt.stack || S.stacked) ? 9 : Math.max(6.5, 7 * T);
+    C.obs.forEach(b => {
+      const xa = Math.max(g.x0, Math.round(g.xl(b.k))), xb = b.end >= 0 ? Math.min(g.nowX, Math.round(g.xl(b.end) + g.pitch)) : Math.round(g.nowX);
+      const ya = Math.round(y(b.hi)), yb = Math.max(ya + 2, Math.round(y(b.lo)));
+      if (xb - xa < 3 || yb < g.yT - 1 || ya > g.yB + 1) return;
+      const st = b.end >= 0 ? 'broken' : b.mit ? 'tested' : 'fresh';
+      const o = el('div', `ov ob2 ${b.dir > 0 ? 'bull' : 'bear'} ${st}`, box);
+      css(o, { left: xa, top: ya, width: xb - xa, height: yb - ya });
+      o.style.setProperty('--bc', SC[b.dir]); o.style.setProperty('--bh', SCHOT[b.dir]);
+      // label: when it formed and what it is now; inside a tall block, else just outside it (above a supply
+      // block, below a demand block, so it sits off the price that came from it)
+      if (xb - xa >= 46) {
+        const t = fmtMin(obOpenMin() + (b.k - C.off) * C.iv), word = st === 'fresh' ? '' : st === 'tested' ? ' · tested' : ' · broken';
+        const tg = el('span', 'tg', o, `${b.dir > 0 ? '▲' : '▼'} ${t}${word}`);
+        const inside = yb - ya >= tfs + 4;
+        css(tg, { fontSize: tfs + 'px', lineHeight: tfs + 'px' });
+        if (!inside) tg.classList.add(b.dir > 0 ? 'below' : 'above');
+      }
+    });
+  }
   // active OB: sits on the base candle, extends right through NOW to the chart edge
   const xa = Math.round(g.xl(C.kB) + (g.pitch - Math.min(g.pitch - 0.5, Math.max(3, g.pitch * 0.78))) / 2) - 2;
   const obT = y(L.obHi), obH = Math.max(3, y(L.obLo) - obT);
@@ -872,7 +896,7 @@ function buildTicket(M, TK, parent, mode) {
   const T = stack ? 1 : S.tx;
   const kk = (stack ? 1 : S.s) * S.dpr;
   const d = el('div', `ticket ${side > 0 ? 'buy' : 'sell'} p${TK.pick}${big ? ' hero' : compact ? ' compact' : ' std'}`, parent);
-  d.dataset.k = s.s; if (!s._anchor) d.title = `${s.s} · Click to copy code · ⌘+Click to open Kite chart`;
+  d.dataset.k = s.s; if (!s._anchor) d.ariaLabel = `${s.s} · Click to copy code · ⌘+Click to open Kite chart`;
   const demoPick = M.buyPicks[0] || M.sellPicks[0];
   if (!stack && demoPick && s.s === demoPick.s) d.setAttribute('data-hover-demo', '1');
   d.style.setProperty('--sc', rgb); d.style.setProperty('--hi', SCHI[side]); d.style.setProperty('--hot', SCHOT[side]);
@@ -990,7 +1014,7 @@ function fitTicket(TK) {
 }
 function buildAnomaly(M, TK, parent, mode) {
   const s = TK.s; const stack = mode === 'stack'; const a = el('div', 'anom', parent); a.dataset.k = s.s;
-  if (!s._anchor) a.title = `${s.s} · Click to copy code · ⌘+Click to open Kite chart`;
+  if (!s._anchor) a.ariaLabel = `${s.s} · Click to copy code · ⌘+Click to open Kite chart`;
   if (!stack) css(a, { left: TK.x, top: TK.y, width: TK.w, height: TK.h }); else css(a, { position: 'relative', width: '100%', height: 54 });
   a.innerHTML = `<div class="hz"><span>⊘</span></div><div class="anin"><div class="aid"><span class="tk">${s.s}</span><span class="sub">${s.n.toUpperCase()} · ${s.sec}</span></div>` +
     `<div class="apx"><span class="pc">${pctStr(s.c)}</span><span class="lt">₹${inr(s.l)}</span></div><span class="spk"></span>` +

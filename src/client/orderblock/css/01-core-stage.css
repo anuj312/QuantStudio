@@ -99,13 +99,13 @@ canvas.cv{position:absolute;display:block;pointer-events:none}
 .pulse .pcount .r b{color:var(--bear);text-shadow:0 0 14px rgba(240,86,94,.35)}
 
 /* ---------- plume DOM ---------- */
-#chips .chip{position:absolute;width:128px;height:24px;border-radius:4px;border:1px solid var(--hair);background:rgba(8,10,14,.85);opacity:.6;padding:3px 6px 0;transition:opacity .14s;cursor:default;pointer-events:auto;
+#chips .chip{position:absolute;width:156px;height:31px;border-radius:4px;border:1px solid var(--hair);background:rgba(8,10,14,.85);opacity:.6;padding:5px 8px 0;transition:opacity .14s;cursor:default;pointer-events:auto;
   -webkit-mask-image:linear-gradient(90deg,#000 85%,rgba(0,0,0,.55));mask-image:linear-gradient(90deg,#000 85%,rgba(0,0,0,.55))}
 #chips .chip:hover,#chips .chip.hot{opacity:1}
 #chips .chip .r1{display:flex;justify-content:space-between;align-items:baseline;line-height:1}
-#chips .chip .r1 .cap{font-size:calc(8.5px*var(--tx));color:var(--ink-2);letter-spacing:.1em}
-#chips .chip .r1 .v{font-family:var(--f-num);font-variant-numeric:tabular-nums;font-size:calc(9.5px*var(--tx))}
-#chips .chip .strip{position:absolute;left:6px;right:6px;bottom:3px;height:6px;display:flex;gap:1px}
+#chips .chip .r1 .cap{font-size:calc(10.5px*var(--tx));font-weight:600;color:var(--ink-2);letter-spacing:.1em}
+#chips .chip .r1 .v{font-family:var(--f-num);font-variant-numeric:tabular-nums;font-size:calc(11.5px*var(--tx));font-weight:600}
+#chips .chip .strip{position:absolute;left:8px;right:8px;bottom:5px;height:7px;display:flex;gap:1.5px}
 #chips .chip .strip i{flex:1 1 0;height:100%;border-radius:1px}
 #idxTags .tag{position:absolute;height:18px;border-radius:3px;padding:0 6px 0 7px;display:flex;align-items:center;gap:6px;font-family:var(--f-num);font-variant-numeric:tabular-nums;font-size:calc(9.5px*var(--tx));white-space:nowrap;pointer-events:auto;cursor:default;
   background:rgba(8,12,18,.86);color:var(--ink-2);border:1px solid rgba(154,168,189,.18)}
@@ -292,7 +292,7 @@ canvas.cv{position:absolute;display:block;pointer-events:none}
 #stage.amb #cvWalls{animation:wallsh 5.3s ease-in-out infinite}
 @keyframes wallsh{0%,100%{opacity:1}50%{opacity:.82}}
 #stage.t3off #chips .chip .strip{display:none}
-#stage.t3off #chips .chip{height:18px}
+#stage.t3off #chips .chip{height:23px}
 
 #stack .sheet{position:fixed;left:0;right:0;bottom:0;max-width:760px;max-height:72vh;overflow:hidden;margin:0 auto;z-index:60;background:linear-gradient(180deg,rgba(var(--sc,154,168,189),.08),rgba(var(--sc,154,168,189),0) 38%),#080C12;border:1px solid #243044;border-bottom:0;border-radius:14px 14px 0 0;padding:8px 16px calc(18px + env(safe-area-inset-bottom,0px));font-size:11px;color:var(--ink-2);
   transform:translateY(calc(100% + 24px));visibility:hidden;pointer-events:none;box-shadow:none;transition:transform .28s var(--ease),visibility 0s linear .28s,box-shadow .28s}
@@ -374,7 +374,7 @@ html.peek #stage{width:auto;height:auto;transform:none;overflow:visible;contain:
   box-shadow:0 0 0 2px rgba(8,10,14,.28),0 0 12px 3px rgba(8,10,14,.45)}
 #chips .chip .r1{overflow:hidden}
 #chips .chip .r1 .cap{color:rgba(154,168,189,.66);transition:color .14s}
-#chips .chip .r1 .v{font-weight:500;letter-spacing:-.02em;white-space:nowrap;padding-left:4px;transition:color .14s}
+#chips .chip .r1 .v{font-weight:600;letter-spacing:-.02em;white-space:nowrap;padding-left:4px;transition:color .14s}
 #chips .chip.up .r1 .v{color:rgba(63,214,152,.88)}
 #chips .chip.dn .r1 .v{color:rgba(236,104,128,.88)}
 #chips .chip .strip{opacity:.58;transition:opacity .14s}

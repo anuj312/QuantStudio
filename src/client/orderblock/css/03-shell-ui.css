@@ -1256,3 +1256,155 @@ body.ob-swap-run #tickets > .ticket { transform-origin: 50% var(--swap-to, 100%)
 @media (prefers-reduced-motion: reduce){
   .obc-pill,.ob-sync-btn,.ob-motion-btn{transition:none}
 }
+
+/* ---- price tags (R1 / R2 / Z / S1 / S2 chips on the chart's right edge) ----
+   Glassy tag with a notch pointing at its line, a solid key badge (R1, Z, S1…) and the price beside it.
+   Bullish/bearish colour comes from --sc / --hi / --hot; the support/resistance-1 tag stays amber, the zone neutral. */
+.chart .chip2{--tag:var(--sc);--tag-ink:var(--hot);gap:4px;padding:0 4px 0 2px!important;border-radius:4px!important;border:1px solid rgba(var(--tag),.75)!important;
+  background:linear-gradient(180deg,rgba(var(--tag),.26),rgba(var(--tag),.12)),rgba(10,14,20,.86)!important;color:rgb(var(--tag-ink))!important;
+  box-shadow:0 1px 0 rgba(255,255,255,.06) inset,0 6px 14px -6px rgba(0,0,0,.65),0 0 0 1px rgba(0,0,0,.25)!important;
+  -webkit-backdrop-filter:blur(6px);backdrop-filter:blur(6px);overflow:visible;transition:transform .18s var(--ease),box-shadow .18s}
+.chart .chip2::before{content:'';position:absolute;left:-3.5px;top:50%;width:6px;height:6px;transform:translateY(-50%) rotate(45deg);
+  background:rgba(var(--tag),.55);border-left:1px solid rgba(var(--tag),.75);border-bottom:1px solid rgba(var(--tag),.75);border-bottom-left-radius:2px;z-index:-1}
+.chart .chip2 b{display:grid!important;place-items:center;align-self:center;height:calc(100% - 4px);border-radius:2px;line-height:1!important;text-align:center!important;
+  background:rgb(var(--tag));color:#0A0E14;letter-spacing:.04em!important;opacity:1!important;box-shadow:0 1px 0 rgba(255,255,255,.25) inset}
+.chart .chip2 span{font-weight:700;letter-spacing:-.01em;text-shadow:0 0 10px rgba(var(--tag),.35)}
+/* resistance/support 2: the far level, strongest */
+.chart .chip2.k-T2{--tag:var(--sc);--tag-ink:var(--hot);box-shadow:0 1px 0 rgba(255,255,255,.08) inset,0 0 14px -2px rgba(var(--sc),.45),0 6px 14px -6px rgba(0,0,0,.65)!important}
+/* resistance/support 1: lighter, dashed */
+.chart .chip2.k-T1{--tag:var(--hi);--tag-ink:var(--hi);border-style:dashed!important;background:linear-gradient(180deg,rgba(var(--sc),.16),rgba(var(--sc),.06)),rgba(10,14,20,.86)!important}
+.chart .chip2.k-T1 b{background:rgba(var(--hi),.9)}
+/* zone mid: neutral */
+.chart .chip2.k-E{--tag:226,232,240;--tag-ink:255,255,255;background:linear-gradient(180deg,rgba(255,255,255,.14),rgba(255,255,255,.05)),rgba(10,14,20,.9)!important}
+.chart .chip2.k-E b{background:#E2E8F0;color:#0F172A}
+/* the level on the other side of the zone: amber */
+.chart .chip2.k-SL{--tag:242,169,59;--tag-ink:255,198,92}
+.chart .chip2.k-SL b{background:#F2A93B;color:#1A1205}
+
+/* ================= PREMIUM CHART LOOK (hover card, its chart, board cards) =================
+   Layered glass card, a chart well with a soft side-coloured glow and a fine dot grid, a glowing order-block box
+   with a slow light sweep, gradient resting-liquidity lines and a jewel last-price marker. Dark theme here,
+   light theme at the end of 04-light-theme.css. Motion stops for prefers-reduced-motion. */
+:root:not([data-theme=light]) #inspector{
+  border-radius:14px;
+  background:
+    radial-gradient(120% 55% at 0% 0%,rgba(var(--sc,154,168,189),.12),transparent 58%),
+    radial-gradient(80% 40% at 100% 100%,rgba(111,163,255,.06),transparent 60%),
+    linear-gradient(180deg,rgba(17,23,34,.97),rgba(8,12,19,.985));
+  border:1px solid rgba(255,255,255,.09);
+  box-shadow:inset 0 1px 0 rgba(255,255,255,.08),0 32px 64px -24px rgba(0,0,0,.9),0 12px 28px -14px rgba(0,0,0,.7),
+    0 0 0 1px rgba(0,0,0,.55),0 0 48px -14px rgba(var(--sc,154,168,189),.35);
+  -webkit-backdrop-filter:blur(16px) saturate(140%);backdrop-filter:blur(16px) saturate(140%);
+}
+:root:not([data-theme=light]) #inspector .h{border-bottom:1px solid transparent;
+  border-image:linear-gradient(90deg,rgba(var(--sc,154,168,189),.5),rgba(255,255,255,.08) 45%,transparent) 1}
+:root:not([data-theme=light]) #inspector .h .mg{border-radius:9px;box-shadow:inset 0 1px 0 rgba(255,255,255,.25),0 6px 16px -6px rgba(var(--sc,154,168,189),.8)}
+
+/* the chart well */
+:root:not([data-theme=light]) #inspector .ichart,:root:not([data-theme=light]) #stack .sheet .ichart{
+  border-radius:11px;border:1px solid rgba(255,255,255,.07);
+  background:
+    radial-gradient(85% 70% at 100% 0%,rgba(var(--sc),.13),transparent 62%),
+    radial-gradient(70% 60% at 0% 100%,rgba(111,163,255,.07),transparent 62%),
+    linear-gradient(180deg,#0C121C,#060A11);
+  box-shadow:inset 0 1px 0 rgba(255,255,255,.06),inset 0 0 0 1px rgba(0,0,0,.45),inset 0 -40px 50px -40px rgba(var(--sc),.22);
+}
+.ichart::before{content:"";position:absolute;inset:0;pointer-events:none;border-radius:inherit;
+  background-image:radial-gradient(rgba(255,255,255,.075) .7px,transparent .8px);background-size:14px 14px;
+  -webkit-mask-image:linear-gradient(180deg,#000,rgba(0,0,0,.2));mask-image:linear-gradient(180deg,#000,rgba(0,0,0,.2))}
+:root:not([data-theme=light]) .ticket .chart{border-radius:9px;
+  background:radial-gradient(85% 70% at 100% 0%,rgba(var(--sc),.10),transparent 62%),linear-gradient(180deg,rgba(12,18,28,.55),rgba(6,10,17,.35));
+  box-shadow:inset 0 1px 0 rgba(255,255,255,.05),inset 0 0 0 1px rgba(255,255,255,.06)}
+
+/* ---- MAIN order block: layered glass, a glowing gradient spine on the base candle, lit top/bottom edges,
+   a fine liquidity texture and a slow light sweep ---- */
+.ichart .chart .ob,.ticket .chart .ob{
+  background:
+    linear-gradient(100deg,transparent 40%,rgba(255,255,255,.16) 50%,transparent 60%) 100% 0/300% 100% no-repeat,
+    repeating-linear-gradient(90deg,transparent 0 9px,rgba(var(--hot),.06) 9px 10px),
+    linear-gradient(90deg,rgba(var(--sc),.40),rgba(var(--sc),.15) 45%,rgba(var(--sc),.05));
+  border:1px solid rgba(var(--sc),.55);border-left:0;border-radius:0 5px 5px 0;
+  box-shadow:inset 0 1px 0 rgba(255,255,255,.14),inset 0 -1px 0 rgba(0,0,0,.3),0 0 0 1px rgba(0,0,0,.3),0 0 30px -10px rgba(var(--sc),.95);
+  animation:obSheen 5.5s cubic-bezier(.45,0,.2,1) infinite}
+.ichart .chart .ob::before,.ticket .chart .ob::before{content:"";position:absolute;left:0;top:-1px;bottom:-1px;width:3px;border-radius:2px;
+  background:linear-gradient(180deg,rgb(var(--hot)),rgb(var(--sc)) 55%,rgba(var(--sc),.7));
+  box-shadow:0 0 8px rgba(var(--sc),1),0 0 20px rgba(var(--sc),.65);animation:obSpine 2.8s ease-in-out infinite alternate}
+.ichart .chart .ob::after,.ticket .chart .ob::after{content:"";position:absolute;left:3px;right:0;top:-1px;bottom:-1px;pointer-events:none;
+  border-top:1px solid rgba(var(--hot),.75);border-bottom:1px solid rgba(var(--hot),.45);border-radius:0 5px 5px 0;
+  -webkit-mask-image:linear-gradient(90deg,#000,rgba(0,0,0,.15));mask-image:linear-gradient(90deg,#000,rgba(0,0,0,.15))}
+@keyframes obSheen{0%{background-position:100% 0,0 0,0 0}55%,100%{background-position:0% 0,0 0,0 0}}
+@keyframes obSpine{from{box-shadow:0 0 6px rgba(var(--sc),.9),0 0 14px rgba(var(--sc),.4)}to{box-shadow:0 0 10px rgba(var(--sc),1),0 0 26px rgba(var(--sc),.8)}}
+.ichart .chart .ob .t,.ticket .chart .ob .t{z-index:1;padding:0 5px;border-radius:3px;color:#071009!important;opacity:1!important;font-weight:800;letter-spacing:.16em;
+  background:linear-gradient(180deg,rgb(var(--hot)),rgb(var(--sc)));box-shadow:0 0 14px -2px rgba(var(--sc),.95),inset 0 1px 0 rgba(255,255,255,.45)}
+
+/* ---- EXTRA order blocks (.ob2): glass by their own direction; state by look:
+   fresh = solid edge + soft glow, tested = dimmer, broken = hatched with a dashed edge, ending where it broke ---- */
+.chart .ob2{border-radius:0 4px 4px 0;
+  background:linear-gradient(90deg,rgba(var(--bc),.24),rgba(var(--bc),.08) 55%,rgba(var(--bc),.02));
+  border:1px solid rgba(var(--bc),.42);border-left:2px solid rgb(var(--bc));
+  box-shadow:inset 0 1px 0 rgba(255,255,255,.08),0 0 16px -8px rgba(var(--bc),.85)}
+.chart .ob2.fresh{animation:ob2Glow 3.2s ease-in-out infinite alternate}
+@keyframes ob2Glow{from{box-shadow:inset 0 1px 0 rgba(255,255,255,.08),0 0 10px -8px rgba(var(--bc),.6)}to{box-shadow:inset 0 1px 0 rgba(255,255,255,.08),0 0 20px -6px rgba(var(--bc),.9)}}
+.chart .ob2.tested{background:linear-gradient(90deg,rgba(var(--bc),.14),rgba(var(--bc),.05) 55%,transparent);border-color:rgba(var(--bc),.28);border-left-color:rgba(var(--bc),.65);box-shadow:none}
+.chart .ob2.broken{background:repeating-linear-gradient(135deg,rgba(var(--bc),.13) 0 1px,transparent 1px 5px);
+  border:1px dashed rgba(var(--bc),.38);border-left:2px solid rgba(var(--bc),.45);box-shadow:none}
+.chart .ob2 .tg{position:absolute;left:5px;top:50%;transform:translateY(-50%);padding:1px 4px;border-radius:3px;white-space:nowrap;
+  font-family:var(--f-num);font-weight:700;letter-spacing:.03em;color:rgb(var(--bh));
+  background:rgba(7,11,17,.78);border:1px solid rgba(var(--bc),.45);box-shadow:0 2px 8px -4px rgba(0,0,0,.9)}
+.chart .ob2 .tg.above{top:auto;bottom:calc(100% + 2px);transform:none}
+.chart .ob2 .tg.below{top:calc(100% + 2px);transform:none}
+.chart .ob2.tested .tg{opacity:.85}
+.chart .ob2.broken .tg{opacity:.7;border-style:dashed}
+
+/* resting liquidity inside the block */
+.ichart .chart .rl,.ticket .chart .rl{height:2px;border-radius:2px;background:linear-gradient(90deg,transparent,rgba(var(--hot),.65));box-shadow:0 0 8px rgba(var(--hot),.35)}
+
+/* level lines: a soft glow */
+.ichart .chart .lvs svg{filter:drop-shadow(0 0 2.5px rgba(var(--sc),.45))}
+
+/* last price: jewel marker with two ripples */
+.ichart .chart .lp,.ticket .chart .lp{width:10px;height:10px;margin:-5px 0 0 -5px;
+  background:radial-gradient(circle at 35% 30%,#FFFFFF 0 22%,rgb(var(--hot)) 48%,rgb(var(--sc)) 100%);
+  box-shadow:0 0 0 2px rgba(8,12,19,.95),0 0 0 3.5px rgba(var(--sc),.75),0 0 18px 2px rgba(var(--sc),.85)}
+.ichart .chart .lp::after,.ticket .chart .lp::after,.ichart .chart .lp::before{content:"";position:absolute;left:50%;top:50%;width:10px;height:10px;
+  margin:-6px 0 0 -6px;border-radius:50%;border:1px solid rgba(var(--sc),.85);animation:rip 2.2s ease-out infinite}
+.ichart .chart .lp::before{animation-delay:1.1s}
+
+@media (prefers-reduced-motion:reduce){
+  .ichart .chart .ob::before,.ticket .chart .ob::before,.chart .ob2.fresh,
+  .ichart .chart .ob,.ticket .chart .ob,.ichart .chart .lp::before,.ichart .chart .lp::after,.ticket .chart .lp::after{animation:none}
+}
+
+/* ================= HISTORY LOADING (top bar pill + progress line under the bar) ================= */
+.ob-hist-pill{--hc:111,163,255;display:inline-flex;align-items:center;gap:7px;height:28px;padding:0 10px 0 8px;border-radius:7px;flex:none;white-space:nowrap;
+  background:linear-gradient(180deg,rgba(var(--hc),.14),rgba(var(--hc),.06)),rgba(12,18,28,.92);border:1px solid rgba(var(--hc),.35);
+  box-shadow:inset 0 1px 0 rgba(255,255,255,.06),0 0 18px -8px rgba(var(--hc),.8);color:#C9D7EE;
+  font:500 11px/1 var(--f-ui,"Inter Tight",sans-serif);font-variant-numeric:tabular-nums;transition:opacity .4s,transform .4s,border-color .3s,background .3s}
+.ob-hist-pill[hidden]{display:none}
+.ob-hist-pill.is-out{opacity:0;transform:translateY(-4px)}
+.ob-hist-pill.is-done{--hc:38,194,129}
+.ob-hist-pill.has-fail.is-done{--hc:242,169,59}
+.ob-hist-ico{position:relative;width:12px;height:12px;flex:none;border-radius:50%;border:1.6px solid rgba(var(--hc),.25);border-top-color:rgb(var(--hc));animation:obHistSpin .8s linear infinite}
+.ob-hist-pill.is-done .ob-hist-ico{animation:none;border-color:rgb(var(--hc));background:rgba(var(--hc),.18)}
+.ob-hist-pill.is-done .ob-hist-ico::after{content:"";position:absolute;left:3.2px;top:1.2px;width:3px;height:5.5px;border:solid rgb(var(--hc));border-width:0 1.6px 1.6px 0;transform:rotate(45deg)}
+.ob-hist-pill.has-fail.is-done .ob-hist-ico::after{left:3.6px;top:1px;width:0;height:4.5px;border-width:0 1.6px 0 0;transform:none;box-shadow:0 6px 0 -0px rgb(var(--hc))}
+@keyframes obHistSpin{to{transform:rotate(360deg)}}
+.ob-hist-lbl{font-weight:600;color:#DCE6F5;letter-spacing:.01em}
+.ob-hist-num{font-family:var(--f-num);font-weight:700;color:rgb(var(--hc));letter-spacing:-.01em}
+.ob-hist-bar{position:relative;width:64px;height:4px;border-radius:4px;overflow:hidden;background:rgba(255,255,255,.08);box-shadow:inset 0 0 0 1px rgba(0,0,0,.25)}
+.ob-hist-bar i{position:absolute;left:0;top:0;bottom:0;width:0;border-radius:4px;transition:width .6s cubic-bezier(.22,1,.36,1);
+  background:linear-gradient(90deg,rgba(var(--hc),.65),rgb(var(--hc)));box-shadow:0 0 8px rgba(var(--hc),.8)}
+.ob-hist-pill.is-loading .ob-hist-bar i::after{content:"";position:absolute;inset:0;background:linear-gradient(90deg,transparent,rgba(255,255,255,.55),transparent);
+  background-size:40px 100%;background-repeat:no-repeat;animation:obHistGlint 1.3s linear infinite}
+@keyframes obHistGlint{from{background-position:-40px 0}to{background-position:110px 0}}
+.ob-hist-eta{color:#8C9CB2;font-size:10.5px}
+.ob-hist-eta:empty{display:none}
+.ob-hist-pill.has-fail .ob-hist-eta{color:#F2A93B}
+/* the 2 px line along the bottom edge of the whole top bar */
+.ob-hist-line{position:absolute;left:0;right:0;bottom:-1px;height:2px;pointer-events:none;opacity:0;transition:opacity .45s}
+.ob-hist-line.on{opacity:1}
+.ob-hist-line i{position:absolute;left:0;top:0;bottom:0;width:0;transition:width .6s cubic-bezier(.22,1,.36,1);
+  background:linear-gradient(90deg,rgba(111,163,255,0),rgba(111,163,255,.9) 70%,#CFE0FF);box-shadow:0 0 10px rgba(111,163,255,.9),0 0 2px rgba(111,163,255,1)}
+.ob-hist-line.done i{background:linear-gradient(90deg,rgba(38,194,129,0),rgba(38,194,129,.95));box-shadow:0 0 10px rgba(38,194,129,.8)}
+@media (prefers-reduced-motion:reduce){.ob-hist-ico,.ob-hist-pill.is-loading .ob-hist-bar i::after{animation:none}}
+@media (max-width:1500px){.ob-hist-bar{width:44px}.ob-hist-eta{display:none}}

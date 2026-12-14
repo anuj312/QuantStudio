@@ -618,7 +618,7 @@ function buildChips(M, G, root) {
     c.innerHTML = `<div class="r1"><span class="cap">${x.sec}</span><span class="v">${pctStr(x.chg)}</span></div><div class="strip">${strip}</div>`;
     chips.push(c);
   };
-  const ch = S.tier3 ? 24 : 18, pm = ch + 2, lo = G.T0 + 8, hi = G.T1 - 8, botEnd = hi - ch, nT = top.length, nB = bot.length;
+  const ch = S.tier3 ? 31 : 23, pm = ch + 3, lo = G.T0 + 8, hi = G.T1 - 8, botEnd = hi - ch, nT = top.length, nB = bot.length;
   const splitMin = lo + ch + 8 + Math.max(0, nT - 1) * pm;
   const splitMax = botEnd - 10 - Math.max(0, nB - 1) * pm;
   const split = splitMin <= splitMax ? clamp(G.yT, splitMin, splitMax) : (lo + botEnd) / 2;

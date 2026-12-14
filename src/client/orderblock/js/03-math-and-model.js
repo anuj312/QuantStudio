@@ -148,7 +148,10 @@ function obCandles(s) {
   const k = s.x.k, n = Math.min(k.c.length, C5N), off = C5N - n, pad = a => new Array(off).fill(NaN).concat(a.slice(-n));
   const at = i => i >= 0 ? i + off : -99, f = k.f && k.f.length === 4 ? k.f : null;
   const hist = k.hist && k.hist.length ? k.hist.map(e => Object.assign({}, e, { s: e.s + off, b: at(e.b) })) : null;
-  return { o: pad(k.o), h: pad(k.h), l: pad(k.l), c: pad(k.c), vol: pad(k.v), real: true, n, off, iv: k.iv || 5, hist,
+  // every other order block on this tape: [dir, base candle, low, high, end candle (-1 open), touched]
+  const obs = Array.isArray(k.obs) ? k.obs.filter(b => Array.isArray(b) && b.length >= 6 && b[1] >= k.c.length - n)
+    .map(b => ({ dir: b[0] > 0 ? 1 : -1, k: b[1] + off, lo: +b[2], hi: +b[3], end: b[4] >= 0 ? b[4] + off : -1, mit: !!b[5] })) : [];
+  return { o: pad(k.o), h: pad(k.h), l: pad(k.l), c: pad(k.c), vol: pad(k.v), real: true, n, off, iv: k.iv || 5, hist, obs,
     kB: at(k.b), kO: at(k.g), kub: at(k.u), fvg: f ? [f[0], f[1]] : [0, 0], kF: f ? at(f[2]) : -99, kd: f && f[3] >= 0 ? at(f[3]) : C5N - 1 };
 }
 /* levels through the session (user request: never all marked, or crowded, at the end of the chart). Each setup the
@@ -311,7 +314,8 @@ function obRealTape(s) {
   const x = s.x; s.dayH = x.hl[0]; s.dayL = x.hl[1]; s.vwapEnd = x.vw;
   if (x.k) x.k = obTape(x.k);
   s.vp = x.k ? obVolProfile(x.k) : null;
-  s.ag = obAggrProfile(x.a);
+  // aggressor profile: x.ag (older servers sent it in x.a, over the ATR)
+  s.ag = obAggrProfile(x.ag || (x.a && typeof x.a === 'object' ? x.a : null));
   if (!x.k || !x.k.w.length) return;
   const w = x.k.w, n = Math.min(w.length, C5N), off = C5N - n, v = new Float64Array(NT + 1);
   for (let t = 0; t <= NT; t++) { const p = t / 5 - off; if (p <= 1) v[t] = w[0]; else if (p >= n) v[t] = w[n - 1]; else { const i = Math.ceil(p) - 1; v[t] = w[i - 1] + (w[i] - w[i - 1]) * (p - i); } }
@@ -393,11 +397,11 @@ function obInspectorChart(parent, s, w, h, T, kk, stack) {
     if (!box.isConnected || box.firstChild) return;
     const chip = chipSpec(s, T, true, h), inv = stack ? 1 : 1 / (S.s || 1);
     if (!stack && T > 1) {   // desktop hover popup: price chips grow with the popup's text scale (user request: bigger popup chart)
-      const k = Math.min(T, 1.5), hMax = Math.floor((h - 5) / 4);
-      chip.fs *= k; chip.pfs *= k; chip.h = Math.min(hMax, Math.ceil(chip.fs + 5)); chip.fs = Math.min(chip.fs, chip.h - 3);
+      const k = Math.min(T, 1.5) * 0.8, hMax = Math.floor((h - 5) / 4);   // compact tags (user request): ~20% smaller, more room for the chart
+      chip.fs *= k; chip.pfs *= k; chip.h = Math.min(hMax, Math.ceil(chip.fs + 4)); chip.fs = Math.min(chip.fs, chip.h - 3);
       chip.pw = Math.ceil(chip.pfs * 1.5);
       const mx = Math.max(...[s.L.T2, s.L.T1, s.L.E, s.L.SL].map(p => inr(p).length));
-      chip.w = Math.ceil(10 + chip.pw + 3 + mx * 0.6 * chip.fs * 0.98);
+      chip.w = Math.ceil(8 + chip.pw + 3 + mx * 0.6 * chip.fs * 0.98);
     }
     buildChart(box, s, w, h, { x: 0, y: 0, vp: false, gutW: chip.w + 2, projW: 20, chip, compact: true, k: kk, T,
       padT: 3, padB: 3 + (stack ? 11 : Math.max(9 * T, 9 * inv)), timeAxis: true, vwapTag: false, legend: '', stack, mids: true });
@@ -579,7 +583,14 @@ function buildModel(D) {
   /* ---- levels (selected) ---- */
   stocks.forEach(s => {
     if (s.event) return;
-    if (s.x) { s.L = obLevels(s.x); s.ATR = s.x.a; return; }
+    if (s.x) {
+      s.L = obLevels(s.x);
+      // the ATR must be a number: an object here turned the funnel's price paths into NaN, drawn as straight
+      // vertical lines to the chart edge. Fall back to the zone-derived estimate the page uses without data.
+      const a = Number(s.x.a);
+      s.ATR = Number.isFinite(a) && a > 0 ? a : Math.max(Math.abs(s.L.obHi - s.L.obLo), s.l * 0.004);
+      return;
+    }
     const l = s.l, ATR = l * (0.012 + 0.0015 * Math.min(Math.abs(s.c), 6)); s.ATR = ATR;
     const L = {};
     if (s.side > 0) {
@@ -646,6 +657,13 @@ function buildModel(D) {
     s.ubPlume = ub - a; s.ubPlumeEnd = ub + b;
     for (let t = 0; t <= NT; t++) { const u = t / NT; s.pctPlume[t] = s.pctRaw[t] + s.c * (Fs(u) - F(s, u)) + 0.3 * (s.pct[t] - s.pctRaw[t]); }
     s.pctPlume[0] = 0; s.pctPlume[NT] = s.c;
+    // safety net: any non-finite point is filled from its neighbours instead of being drawn off the chart
+    for (let t = 1; t < NT; t++) if (!Number.isFinite(s.pctPlume[t])) {
+      let j = t + 1; while (j < NT && !Number.isFinite(s.pctPlume[j])) j++;
+      const a = s.pctPlume[t - 1], b = s.pctPlume[j];
+      for (let k = t; k < j; k++) s.pctPlume[k] = a + (b - a) * (k - t + 1) / (j - t + 1);
+      t = j;
+    }
   });
 
   /* ---- OHLC / volume / VWAP / VAP ---- */
