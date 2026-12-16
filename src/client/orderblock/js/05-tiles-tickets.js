@@ -697,16 +697,16 @@ function drawChartCanvas(ctx, s, g, opt) {
     ctx.lineTo(nowX, y(s.l)); ctx.lineTo(nowX, base); ctx.lineTo(g.xc(k0), base); ctx.closePath();
     const ga = ctx.createLinearGradient(0, side > 0 ? g.yT : g.yB, 0, base); ga.addColorStop(0, `rgba(${rgb},.20)`); ga.addColorStop(1, `rgba(${rgb},.02)`);
     ctx.fillStyle = ga; ctx.fill(); ctx.restore(); }
-  // candles: monochrome (trend = side colour, counter-trend = slate)
+  // candles: up = bull green, down = bear red (whatever the stock's side)
   const bw = Math.min(pitch - 0.5, Math.max(3, pitch * 0.78));
   for (let k = k0; k < C5N; k++) {
-    const o = C.o[k], c = C.c[k], up = c >= o, trend = side > 0 ? up : !up;
+    const o = C.o[k], c = C.c[k], up = c >= o, cc = SC[up ? 1 : -1];
     const xL = g.xl(k) + (pitch - bw) / 2;
     const bx0 = sn(xL), bx1 = Math.max(bx0 + px, sn(xL + bw)), wx = sn(xL + bw / 2 - hair / 2);
-    ctx.fillStyle = trend ? `rgba(${rgb},.8)` : 'rgba(118,130,154,.85)';
+    ctx.fillStyle = `rgba(${cc},.8)`;
     const yh = y(C.h[k]), yl = y(C.l[k]); ctx.fillRect(wx, yh, hair, Math.max(px, yl - yh));
     const yt = sn(y(Math.max(o, c))), yb = Math.max(yt + px, sn(y(Math.min(o, c))));
-    ctx.fillStyle = trend ? `rgb(${rgb})` : '#56627A'; ctx.fillRect(bx0, yt, bx1 - bx0, yb - yt);
+    ctx.fillStyle = `rgb(${cc})`; ctx.fillRect(bx0, yt, bx1 - bx0, yb - yt);
     if (k === C.kB) { ctx.strokeStyle = 'rgba(255,255,255,.75)'; ctx.lineWidth = px; ctx.strokeRect(bx0 - 1.5 + px / 2, sn(yh) - 1.5 + px / 2, bx1 - bx0 + 3 - px, sn(yl) - sn(yh) + 3 - px); }
   }
   // price-axis hairline at the chip column
@@ -717,6 +717,15 @@ function drawChartCanvas(ctx, s, g, opt) {
 function buildChart(parent, s, cw, ch, opt) {
   const L = s.L, side = s.side, rgb = SC[side], T = opt.T || 1, cs = opt.chip;
   const box = el('div', 'chart', parent); css(box, { left: opt.x, top: opt.y, width: cw, height: ch });
+  if (obWaiting(s)) {
+    // live data, no real candles yet: say so instead of drawing simulated candles and levels
+    box.classList.add('waiting');
+    const w = el('div', 'ov wait', box), T = opt.T || 1;
+    const big = cw >= 260 && ch >= 120, f = Math.max(9, Math.min(14, (big ? 12.5 : 10) * T));
+    w.innerHTML = `<span class="wi" aria-hidden="true"></span><b style="font-size:${f}px">Waiting for the first 5-min candles</b>` +
+      (big ? `<span style="font-size:${Math.max(8.5, f * .82)}px">The real chart, order block and levels appear once the first candle of the session closes. Nothing simulated in live mode.</span>` : '');
+    return { box, cv: null, ob: null, g: chartGeom(s, cw, ch, opt), chipEls: [] };
+  }
   if (candles5(s).hist) opt = Object.assign({}, opt, { gutW: 2 });   // levels are labelled where they were marked, not stacked at the end
   const g = chartGeom(s, cw, ch, opt), C = g.C, y = g.y;
   opt.legendW = Math.min(g.endX - 8 - g.x0, (8 + `OI +00.0% · Δ ${lakh(s.delta)}`.length * 0.6 * 9.5 * T));
@@ -987,10 +996,12 @@ function buildTicket(M, TK, parent, mode) {
       `<i class="tk" style="left:calc(${pos(L.E)}% - 1px);width:2px;top:-3px;bottom:-3px;background:#fff;box-shadow:0 0 6px #fff"></i><i class="tk" style="left:${pos(L.T1)}%;width:1px;top:-2px;bottom:-2px;background:rgba(255,255,255,.85)"></i>`;
   }
   fitLevels(TK);
+  const waiting = obWaiting(s);
+  if (waiting) d.querySelectorAll('.plan, .lvlstrip').forEach(b => { b.classList.add('waiting'); b.innerHTML = '<div class="waitmsg">Zone and levels appear with the first real candles</div>'; });
   if (stack) { const bl = d.querySelector('.plan, .lvlstrip'); h = stripTop + bl.offsetHeight + 14; TK.h = h; d.style.height = h + 'px'; }
   // depth rail
   const { cv: rc, ctx: rx } = localCanvas(d, 20, h, kk, 'rail'); css(rc, { position: 'absolute', left: 3, top: 0 });
-  drawRail(rx, s, 20, h, chart.g, chartY, chartY + chartH);
+  if (!waiting) drawRail(rx, s, 20, h, chart.g, chartY, chartY + chartH);
   el('div', 'railsep', d);
   return d;
 }

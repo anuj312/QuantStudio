@@ -251,3 +251,82 @@ body.edge-page table.edge td:first-child{font-weight:600}
   .ob-sync-btn:hover,.ob-sync-btn:active,.ob-side-rail .rail-item:hover,.ob-side-rail .rail-logo:hover,
   body.settings-page .btn-ui:hover,body.edge-page .kpi:hover{transform:none}
 }
+
+/* =====================================================================================================
+   PREMIUM TOP-20 TILES · glass card, gradient edge, lit corners, glowing % and rank, chip with a rail.
+   Paint only: no size, padding or font change, so the ladder and the badge layout keep their maths.
+   ===================================================================================================== */
+.tile{border-radius:8px!important}
+.tile.c4{border-radius:6px!important}
+/* top light: a hairline that glows in the side colour */
+.tile:not(.ev)::before{content:"";position:absolute;left:12%;right:12%;top:0;height:1px;z-index:2;pointer-events:none;
+  background:linear-gradient(90deg,transparent,rgba(var(--hi),.95),transparent);opacity:.75}
+/* gradient edge instead of a flat border (strength still drives it through --ba) */
+.tile:not(.ev) .bd{border:1px solid transparent!important;opacity:calc(.5 + var(--ba,.4));
+  background:linear-gradient(155deg,rgba(var(--hi),.95),rgba(var(--sc),.28) 32%,rgba(var(--sc),.10) 62%,rgba(var(--sc),.55)) border-box;
+  -webkit-mask:linear-gradient(#000 0 0) padding-box,linear-gradient(#000 0 0);-webkit-mask-composite:xor;mask-composite:exclude}
+.tile.pk:not(.ev) .bd{border-width:1.5px!important;opacity:1}
+.tile.lit .bd{opacity:1!important;background:linear-gradient(#fff,#fff) border-box!important}
+/* lit corner brackets */
+.tile .br{width:7px;height:7px;border-color:rgb(var(--hi))!important;filter:drop-shadow(0 0 2px rgba(var(--sc),.9))}
+/* number tabs */
+.tile .pc{font-weight:700}
+.tile .rk{border-radius:4px!important;font-weight:800;letter-spacing:.03em}
+.tile .sub .buc{border-radius:3px!important}
+
+/* ---------- dark ---------- */
+:root:not([data-theme=light]) .tile:not(.ev){
+  background:
+    radial-gradient(120% 70% at 0% 0%,rgba(var(--sc),.16),transparent 60%),
+    linear-gradient(180deg,rgba(var(--sc),.07),transparent 45%),
+    linear-gradient(180deg,#0D131D,#070B11)!important;
+  box-shadow:inset 0 1px 0 rgba(255,255,255,.06),inset 0 0 0 1px rgba(255,255,255,.025),0 10px 22px -14px rgba(0,0,0,.95),0 2px 6px -2px rgba(0,0,0,.6)}
+:root:not([data-theme=light]) .tile.pk:not(.ev){
+  box-shadow:inset 0 1px 0 rgba(255,255,255,.08),0 0 0 1px rgba(var(--sc),.35),0 0 22px -4px rgba(var(--sc),.45),0 12px 26px -14px rgba(0,0,0,.95)}
+:root:not([data-theme=light]) .tile .plate{
+  background:linear-gradient(180deg,rgba(20,27,39,.96),rgba(9,13,20,.94))!important;border-radius:5px!important;
+  -webkit-backdrop-filter:none!important;backdrop-filter:none!important;
+  box-shadow:inset 0 1px 0 rgba(255,255,255,.08),inset 0 0 0 1px rgba(var(--sc),.22),0 6px 14px -6px rgba(0,0,0,.85),0 0 0 .5px rgba(0,0,0,.6)!important}
+:root:not([data-theme=light]) .tile .tkr{color:#fff!important;text-shadow:0 1px 0 rgba(0,0,0,.6)}
+:root:not([data-theme=light]) .tile .pc{color:rgb(var(--hi))!important;text-shadow:0 0 10px rgba(var(--sc),.55),0 1px 0 rgba(0,0,0,.6)}
+:root:not([data-theme=light]) .tile .rk{color:#fff!important;
+  background:linear-gradient(180deg,rgba(var(--sc),.55),rgba(var(--sc),.22)),#0A0F17!important;
+  box-shadow:inset 0 1px 0 rgba(255,255,255,.22),inset 0 0 0 1px rgba(var(--hi),.6),0 2px 8px -2px rgba(var(--sc),.6)!important;text-shadow:0 1px 0 rgba(0,0,0,.45)}
+:root:not([data-theme=light]) .tile .sub .buc{color:rgb(var(--hi))!important;
+  background:linear-gradient(90deg,rgba(var(--sc),.30),rgba(var(--sc),.10))!important;
+  box-shadow:inset 2px 0 0 rgb(var(--hi)),inset 0 0 0 1px rgba(var(--sc),.30)!important}
+:root:not([data-theme=light]) .tile .mg{box-shadow:inset 0 1px 0 rgba(255,255,255,.18),0 0 12px -2px rgba(var(--sc),.7)!important}
+:root:not([data-theme=light]) .tile:not(.ev):hover{filter:brightness(1.1) saturate(1.1);
+  box-shadow:inset 0 1px 0 rgba(255,255,255,.1),0 0 0 1px rgba(var(--hi),.7),0 0 26px -4px rgba(var(--sc),.7),0 14px 28px -14px rgba(0,0,0,.95)!important}
+
+/* ---------- light ---------- */
+:root[data-theme=light] .tile:not(.ev){
+  background:
+    radial-gradient(120% 70% at 0% 0%,rgba(var(--sc),.12),transparent 60%),
+    linear-gradient(180deg,rgba(var(--sc),.06),transparent 45%),
+    linear-gradient(180deg,#FFFFFF,#FAFBFD)!important;
+  box-shadow:0 1px 2px rgba(15,23,42,.06),0 8px 20px -12px rgba(15,23,42,.28),inset 0 1px 0 #fff}
+:root[data-theme=light] .tile.pk:not(.ev){box-shadow:0 0 0 1px rgba(var(--sc),.3),0 0 20px -6px rgba(var(--sc),.45),0 10px 24px -12px rgba(15,23,42,.3)}
+:root[data-theme=light] .tile:not(.ev)::before{opacity:.55}
+:root[data-theme=light] .tile:not(.ev) .bd{opacity:calc(.45 + var(--ba,.4));
+  background:linear-gradient(155deg,rgba(var(--sc),.85),rgba(var(--sc),.22) 32%,rgba(var(--sc),.08) 62%,rgba(var(--sc),.45)) border-box}
+:root[data-theme=light] .tile.lit .bd{background:linear-gradient(#1C2640,#1C2640) border-box!important}
+:root[data-theme=light] .tile .br{border-color:rgb(var(--sc))!important;filter:none}
+:root[data-theme=light] .tile .plate{background:linear-gradient(180deg,#FFFFFF,#F7F9FC)!important;border-radius:5px!important;
+  box-shadow:inset 0 0 0 1px rgba(var(--sc),.22),0 4px 12px -6px rgba(15,23,42,.25),0 1px 2px rgba(15,23,42,.06)!important}
+:root[data-theme=light] .tile .tkr{color:#0B1220!important}
+:root[data-theme=light] .tile .pc{color:rgb(var(--sc))!important}
+:root[data-theme=light] .tile.be .pc{color:rgb(var(--hi))!important}
+:root[data-theme=light] .tile .rk{color:#fff!important;background:linear-gradient(180deg,rgba(var(--sc),.92),rgb(var(--sc)))!important;
+  box-shadow:inset 0 1px 0 rgba(255,255,255,.3),0 2px 6px -2px rgba(var(--sc),.6)!important}
+:root[data-theme=light] .tile .sub .buc{color:rgb(var(--hi))!important;background:linear-gradient(90deg,rgba(var(--sc),.16),rgba(var(--sc),.05))!important;
+  box-shadow:inset 2px 0 0 rgb(var(--sc)),inset 0 0 0 1px rgba(var(--sc),.25)!important}
+:root[data-theme=light] .tile:not(.ev):hover{filter:none;box-shadow:0 0 0 1px rgba(var(--sc),.6),0 0 22px -6px rgba(var(--sc),.5),0 12px 26px -12px rgba(15,23,42,.35)!important}
+
+/* top-3 picks inside the columns: a slow light sweep */
+.tile.pk:not(.ev)::after{content:"";position:absolute;inset:0;z-index:1;pointer-events:none;
+  background:linear-gradient(105deg,transparent 35%,rgba(255,255,255,.07) 48%,rgba(var(--hi),.10) 52%,transparent 65%);
+  background-size:250% 100%;animation:tileSweep 6s cubic-bezier(.4,0,.2,1) infinite}
+:root[data-theme=light] .tile.pk:not(.ev)::after{background-image:linear-gradient(105deg,transparent 35%,rgba(255,255,255,.55) 48%,rgba(var(--sc),.08) 52%,transparent 65%)}
+@keyframes tileSweep{0%{background-position:130% 0}55%,100%{background-position:-30% 0}}
+@media (prefers-reduced-motion:reduce){.tile.pk::after{animation:none;opacity:0}}

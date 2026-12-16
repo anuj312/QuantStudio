@@ -14,7 +14,9 @@
     "demo": "node --experimental-sqlite --disable-warning=ExperimentalWarning --env-file-if-exists=.env src/index.js --demo",
     "dry-run": "node --experimental-sqlite --disable-warning=ExperimentalWarning --env-file-if-exists=.env src/index.js --dry-run",
     "test": "node --experimental-sqlite --disable-warning=ExperimentalWarning --test test/engine.test.js test/fixes.test.js test/ob-backtest.test.js test/orderblock-rules.test.js test/kite.test.js",
-    "backtest:ob": "node --experimental-sqlite --disable-warning=ExperimentalWarning --env-file-if-exists=.env scripts/backtest-ob.js"
+    "backtest:ob": "node --experimental-sqlite --disable-warning=ExperimentalWarning --env-file-if-exists=.env scripts/backtest-ob.js",
+    "backtest:sorts": "node --experimental-sqlite --disable-warning=ExperimentalWarning scripts/backtest-sorts.js",
+    "backtest:oneday": "node --env-file-if-exists=.env scripts/backtest-oneday.js"
   },
   "dependencies": {
     "@fontsource/barlow-condensed": "^5.3.0",

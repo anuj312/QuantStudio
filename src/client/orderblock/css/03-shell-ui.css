@@ -1408,3 +1408,15 @@ body.ob-swap-run #tickets > .ticket { transform-origin: 50% var(--swap-to, 100%)
 .ob-hist-line.done i{background:linear-gradient(90deg,rgba(38,194,129,0),rgba(38,194,129,.95));box-shadow:0 0 10px rgba(38,194,129,.8)}
 @media (prefers-reduced-motion:reduce){.ob-hist-ico,.ob-hist-pill.is-loading .ob-hist-bar i::after{animation:none}}
 @media (max-width:1500px){.ob-hist-bar{width:44px}.ob-hist-eta{display:none}}
+
+/* ---- live data, no real candles yet: "waiting" state in charts, level plans and strips ---- */
+.chart.waiting{display:grid;place-items:center}
+.chart .ov.wait{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:6px;padding:10px 16px;text-align:center;
+  color:rgba(201,212,229,.78);background:repeating-linear-gradient(135deg,rgba(255,255,255,.025) 0 6px,transparent 6px 12px)}
+.chart .ov.wait b{font-weight:700;letter-spacing:.02em;color:rgba(232,239,248,.92)}
+.chart .ov.wait span:not(.wi){max-width:340px;line-height:1.35;opacity:.8}
+.chart .ov.wait .wi{width:14px;height:14px;border-radius:50%;border:2px solid rgba(111,163,255,.25);border-top-color:rgb(111,163,255);animation:obWaitSpin 1s linear infinite}
+@keyframes obWaitSpin{to{transform:rotate(360deg)}}
+.plan.waiting,.lvlstrip.waiting{display:flex;align-items:center}
+.plan.waiting .waitmsg,.lvlstrip.waiting .waitmsg{font-size:11px;letter-spacing:.06em;color:rgba(167,180,200,.75);padding:6px 0}
+@media (prefers-reduced-motion:reduce){.chart .ov.wait .wi{animation:none}}

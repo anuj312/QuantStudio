@@ -94,6 +94,10 @@ function monoText(st) {
 }
 function fmtMin(m) { m = Math.round(m); return String(Math.floor(m / 60)).padStart(2, '0') + ':' + String(m % 60).padStart(2, '0'); }
 function obMeta() { return (M && M.D && M.D.meta) || {}; }
+/* Live (Kite) data: a stock without real candles yet (pre-open, the first minutes after 09:15, or still loading)
+   shows a "waiting" state, never the page's own simulated chart or levels (user request). Demo data keeps the model. */
+function obLiveData() { const src = String(obMeta().source || ''); return !!src && src.indexOf('DEMO') !== 0; }
+function obWaiting(s) { return !!(s && !s.x && !s.event && obLiveData()); }
 function obOpenMin() { const o = obMeta().open || '09:15'; return +o.slice(0, 2) * 60 + +o.slice(3, 5); }
 function obEl() { const e = obMeta().el; return e > 0 ? Math.min(e, NT) : NT; }
 function obClock() { return obMeta().clock || '15:30:00'; }

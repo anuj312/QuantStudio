@@ -727,11 +727,12 @@ PH.drawOverlay = function (now) {
       ctx.save(); ctx.strokeStyle = 'rgba(232,241,255,.28)'; ctx.lineWidth = u; ctx.setLineDash([2 * u, 3 * u]);
       ctx.beginPath(); ctx.moveTo(66, y); ctx.lineTo(690, y); ctx.stroke(); ctx.restore();
       ctx.save();
-      segs.forEach(sg => { ctx.strokeStyle = `rgba(${rgb},.55)`; ctx.lineWidth = 4 * u; ctx.shadowColor = `rgba(${rgb},1)`; ctx.shadowBlur = 8 * k; strokePts(ctx, sg); });
-      ctx.shadowBlur = 0; ctx.strokeStyle = '#fff'; ctx.lineWidth = 1.4 * u; segs.forEach(sg => strokePts(ctx, sg));
-      ctx.setLineDash([5 * u, 7 * u]); ctx.lineDashOffset = -((now || 0) / 1000 * 30 * u) % (12 * u); ctx.strokeStyle = `rgba(${SCHOT[s.side > 0 ? 1 : -1]},.95)`; ctx.lineWidth = 1.2 * u;
+      const lt = document.documentElement.getAttribute('data-theme') === 'light';   // white core would turn navy in light
+      segs.forEach(sg => { ctx.strokeStyle = `rgba(${rgb},${lt ? .32 : .55})`; ctx.lineWidth = 4 * u; ctx.shadowColor = `rgba(${rgb},1)`; ctx.shadowBlur = 8 * k; strokePts(ctx, sg); });
+      ctx.shadowBlur = 0; ctx.strokeStyle = lt ? `rgba(${rgb},.7)` : '#fff'; ctx.lineWidth = (lt ? 1.2 : 1.4) * u; segs.forEach(sg => strokePts(ctx, sg));
+      ctx.setLineDash([5 * u, 7 * u]); ctx.lineDashOffset = -((now || 0) / 1000 * 30 * u) % (12 * u); ctx.strokeStyle = `rgba(${SCHOT[s.side > 0 ? 1 : -1]},${lt ? .45 : .95})`; ctx.lineWidth = (lt ? 1 : 1.2) * u;
       segs.forEach(sg => strokePts(ctx, sg.map(p => [p[0], p[1] - 2.6 * u]))); ctx.setLineDash([]);
-      ctx.fillStyle = 'rgba(255,255,255,.9)'; ctx.fillRect(592, y - 1.3 * u, len, 2.6 * u);
+      ctx.fillStyle = lt ? `rgba(${rgb},.6)` : 'rgba(255,255,255,.9)'; ctx.fillRect(592, y - 1.3 * u, len, 2.6 * u);
       if (!s.sel) {
         // a herd stock stops short of the gate: the desktop's expanding ring at the gate (900 ms)
         const q = ((now || 0) % 900) / 900;

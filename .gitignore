@@ -15,3 +15,7 @@ scripts/*.plist
 .DS_Store
 
 data/backtest-cache/
+.env.bak*
+
+# local copies of the original files from before the Claude edits
+backup-before-claude/

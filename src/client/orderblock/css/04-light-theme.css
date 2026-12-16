@@ -354,3 +354,9 @@
 :root[data-theme=light] .ob-hist-pill.has-fail .ob-hist-eta{color:#9A5B00}
 :root[data-theme=light] .ob-hist-line i{background:linear-gradient(90deg,rgba(59,91,219,0),rgb(59,91,219));box-shadow:0 0 8px rgba(59,91,219,.5)}
 :root[data-theme=light] .ob-hist-line.done i{background:linear-gradient(90deg,rgba(14,159,99,0),rgb(14,159,99));box-shadow:none}
+
+/* ---- "waiting for candles", light theme ---- */
+:root[data-theme=light] .chart .ov.wait{color:#475569;background:repeating-linear-gradient(135deg,rgba(15,23,42,.03) 0 6px,transparent 6px 12px)}
+:root[data-theme=light] .chart .ov.wait b{color:#0F172A}
+:root[data-theme=light] .chart .ov.wait .wi{border-color:rgba(59,91,219,.2);border-top-color:rgb(59,91,219)}
+:root[data-theme=light] .plan.waiting .waitmsg,:root[data-theme=light] .lvlstrip.waiting .waitmsg{color:#64748B}

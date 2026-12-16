@@ -313,16 +313,19 @@ function drawBrush(ctx, now) {
     ctx.save(); ctx.strokeStyle = 'rgba(232,241,255,.28)'; ctx.lineWidth = 1; ctx.setLineDash([2, 3]); ctx.beginPath(); ctx.moveTo(66, Math.round(y) + .5); ctx.lineTo(690, Math.round(y) + .5); ctx.stroke(); ctx.setLineDash([]);
     // dual-pass glow + white core (avoids per-frame Gaussian shadowBlur)
     ctx.lineJoin = 'round'; ctx.lineCap = 'round';
+    // light theme: the white core would be remapped to navy ink (a near-black line), so the core takes the
+    // stock's own colour and the glow is softer
+    const lt = document.documentElement.getAttribute('data-theme') === 'light';
     ch.segs.forEach(sg => {
-      ctx.strokeStyle = `rgba(${rgb},.18)`; ctx.lineWidth = 10; strokePts(ctx, sg);
-      ctx.strokeStyle = `rgba(${rgb},.55)`; ctx.lineWidth = 4.6; strokePts(ctx, sg);
+      ctx.strokeStyle = `rgba(${rgb},${lt ? .12 : .18})`; ctx.lineWidth = 10; strokePts(ctx, sg);
+      ctx.strokeStyle = `rgba(${rgb},${lt ? .32 : .55})`; ctx.lineWidth = lt ? 4 : 4.6; strokePts(ctx, sg);
     });
-    ctx.strokeStyle = '#fff'; ctx.lineWidth = 1.6; ch.segs.forEach(sg => strokePts(ctx, sg));
+    ctx.strokeStyle = lt ? `rgba(${rgb},.7)` : '#fff'; ctx.lineWidth = lt ? 1.3 : 1.6; ch.segs.forEach(sg => strokePts(ctx, sg));
     // marching dashes
-    ctx.setLineDash([6, 8]); ctx.lineDashOffset = -(now / 1000 * 40) % 14; ctx.strokeStyle = `rgba(${SCHOT[s.side > 0 ? 1 : -1]},.95)`; ctx.lineWidth = 1.5;
+    ctx.setLineDash([6, 8]); ctx.lineDashOffset = -(now / 1000 * 40) % 14; ctx.strokeStyle = `rgba(${SCHOT[s.side > 0 ? 1 : -1]},${lt ? .45 : .95})`; ctx.lineWidth = lt ? 1.2 : 1.5;
     ctx.translate(0, -3.5); ch.segs.forEach(sg => strokePts(ctx, sg)); ctx.translate(0, 3.5); ctx.setLineDash([]);
     // bar highlight
-    ctx.fillStyle = 'rgba(255,255,255,.9)'; const len = ladderLen(M, s); ctx.fillRect(592, y - 1.5, len, 3);
+    ctx.fillStyle = lt ? `rgba(${rgb},.6)` : 'rgba(255,255,255,.9)'; const len = ladderLen(M, s); ctx.fillRect(592, y - 1.5, len, 3);
     if (ch.herd) {
       const k = (now % 900) / 900; ctx.strokeStyle = `rgba(255,255,255,${1 - k})`; ctx.lineWidth = 1.5; ctx.beginPath(); ctx.arc(690, y, 4 + 12 * k, 0, 7); ctx.stroke();
       ctx.fillStyle = 'rgba(255,255,255,.9)'; ctx.beginPath(); ctx.arc(690, y, 2.5, 0, 7); ctx.fill();
@@ -615,7 +618,9 @@ function inspectorHTML(s) {
   rows += `<div class="row"><span class="k">OI</span><span>${sgnStr(s.oi)}${Math.abs(s.oi).toFixed(1)}% · ${s.bu}</span></div>`;
   rows += `<div class="row"><span class="k">Δ</span><span>${lakh(s.delta)} · ${vwRel}</span></div>`;
   if (two) rows += `<div class="row"><span class="k">VWAP</span><span>${inr(s.vwapEnd)}</span></div>`;
-  if (L) {
+  if (L && obWaiting(s)) {
+    rows += `<div class="row note full"><span class="k">levels</span><span>Waiting for the first 5-min candles: OB, Z, ${obLv('SL', s.side)}, ${obLv('T1', s.side)}/${obLv('T2', s.side)} and R:R appear once a real candle closes</span></div>`;
+  } else if (L) {
     rows += `<div class="row"><span class="k">OB</span><span>${inr(L.obLo)}–${inr(L.obHi)}</span></div>`;
     rows += `<div class="row"><span class="k">Z/${obLv('SL', s.side)}</span><span>${inr(L.E)} · <span style="color:var(--amber)">${inr(L.SL)}</span></span></div>`;
     rows += `<div class="row"><span class="k">${obLv('T1', s.side)}/${obLv('T2', s.side)}</span><span><span style="color:rgb(${SCHI[s.side]})">${inr(L.T1)} · ${inr(L.T2)}</span>${two ? '' : ' · 1:' + L.rr.toFixed(1)}</span></div>`;
