@@ -24,9 +24,17 @@ function createDashboardServer(appController) {
 
   function sseWrite(res, event, data) {
     res.write(`event: ${event}\ndata: ${JSON.stringify(data)}\n\n`);
-    // push the gzip block now instead of waiting for the compressor's buffer to fill
     if (typeof res.flush === 'function') res.flush();
   }
+
+  // keep-alive comment every 15 s: an idle stream is otherwise cut or held back by routers, Windows antivirus web
+  // shields and proxies, and the page would stop hearing about new data (user report: no auto refresh on a Windows PC)
+  const sseBeat = setInterval(() => {
+    for (const client of sseClients) {
+      try { client.write(': ping\n\n'); } catch { sseClients.delete(client); }
+    }
+  }, 15000);
+  if (sseBeat.unref) sseBeat.unref();
 
   function broadcast(event, data) {
     for (const client of sseClients) {
@@ -42,12 +50,13 @@ function createDashboardServer(appController) {
   app.disable('x-powered-by');
   app.set('etag', 'strong');
 
-  // Gzip / Deflate for HTML, CSS, JS, fonts, API JSON and the SSE stream (flushed per event).
-  // compression.filter only compresses compressible types, so text/event-stream is forced in.
+  // Gzip / Deflate for HTML, CSS, JS, fonts and API JSON (not the live event stream, see the filter).
   app.use(
     compression({
       threshold: 512,
-      filter: (req, res) => req.path === '/api/events' || compression.filter(req, res),
+      // the live event stream is sent uncompressed: gzip blocks are buffered by antivirus web shields and some
+      // proxies on other machines (Windows PCs on the LAN), which delays every update until the stream closes
+      filter: (req, res) => req.path !== '/api/events' && compression.filter(req, res),
     })
   );
 
@@ -66,12 +75,14 @@ function createDashboardServer(appController) {
 
   // SSE endpoint (real-time push)
   app.get('/api/events', (req, res) => {
-    // no `no-transform` here: it would stop the compression middleware from gzipping the stream
+    if (req.socket) { req.socket.setTimeout(0); req.socket.setNoDelay(true); req.socket.setKeepAlive(true, 30000); }
     res.writeHead(200, {
       'Content-Type': 'text/event-stream; charset=utf-8',
-      'Cache-Control': 'no-cache',
+      'Cache-Control': 'no-cache, no-transform',
+      'X-Accel-Buffering': 'no',
       Connection: 'keep-alive',
     });
+    res.write('retry: 3000\n\n');   // reconnect 3 s after a drop
     sseWrite(res, 'state', appController.getStreamState());
     sseClients.add(res);
     req.on('close', () => sseClients.delete(res));

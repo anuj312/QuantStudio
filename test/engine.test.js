@@ -1448,7 +1448,7 @@ test('modular architecture, fonts bundle, external CSS/JS bundles, and dark-mode
 
   // 3) Modular CSS & JS bundles assemble all expected files
   assert.equal(DARK_CSS_FILES.length, 3);
-  assert.equal(STAGE_JS_MODULES.length, 6);
+  assert.equal(STAGE_JS_MODULES.length, 7);   // + 09-top-charts.js (the Bullish / Bearish top-8 charts view)
   assert.ok(getOrderBlockCssBundle().length > 20_000);
   assert.ok(getOrderBlockLightCss().length > 5_000);
   assert.ok(getOrderBlockJsBundle().length > 100_000);

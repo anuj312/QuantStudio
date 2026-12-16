@@ -1420,3 +1420,40 @@ body.ob-swap-run #tickets > .ticket { transform-origin: 50% var(--swap-to, 100%)
 .plan.waiting,.lvlstrip.waiting{display:flex;align-items:center}
 .plan.waiting .waitmsg,.lvlstrip.waiting .waitmsg{font-size:11px;letter-spacing:.06em;color:rgba(167,180,200,.75);padding:6px 0}
 @media (prefers-reduced-motion:reduce){.chart .ov.wait .wi{animation:none}}
+
+/* ===== Top-8 charts view (Bullish / Bearish buttons, 09-top-charts.js) ===== */
+#obTop{position:fixed;right:0;bottom:0;z-index:40;overflow:auto;background:
+  radial-gradient(1100px 500px at 0% -10%,rgba(var(--tp-glow,38,194,129),.07),transparent 60%),#07090D;animation:tpIn .3s cubic-bezier(.16,1,.3,1)}
+#obTop[hidden]{display:none!important}
+#obTop[data-side=bear]{--tp-glow:240,86,94}
+@keyframes tpIn{from{opacity:0}}
+.tp-grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));grid-auto-rows:max(290px,calc((100vh - 36px - 26px) / 2));gap:8px;padding:8px 10px 10px}
+@media (max-width:1200px){.tp-grid{grid-template-columns:repeat(2,minmax(0,1fr));grid-auto-rows:340px}}
+@media (max-width:700px){.tp-grid{grid-template-columns:1fr;grid-auto-rows:320px;padding:10px}}
+.tp-card{position:relative;display:flex;flex-direction:column;min-width:0;padding:6px 5px 3px;border-radius:12px;overflow:hidden;
+  background:radial-gradient(120% 60% at 0% 0%,rgba(var(--sc),.14),transparent 55%),linear-gradient(180deg,#0E131C,#080B11);
+  box-shadow:inset 0 0 0 1px rgba(var(--sc),.22),inset 0 1px 0 rgba(255,255,255,.05),0 12px 28px -16px rgba(0,0,0,.9);animation:tpRise .45s cubic-bezier(.16,1,.3,1) both}
+.tp-card::before{content:"";position:absolute;left:14%;right:14%;top:0;height:1px;background:linear-gradient(90deg,transparent,rgba(var(--hi),.95),transparent);opacity:.75}
+@keyframes tpRise{from{opacity:0;transform:translateY(6px)}}
+.tp-hd{display:flex;align-items:center;gap:8px;min-width:0;padding:0 2px}
+.tp-rk{flex:none;font:700 11px var(--f-num);color:var(--ink-3,#5E6C82);padding:3px 6px;border-radius:6px;background:rgba(127,140,160,.1)}
+.tp-tk{flex:1 1 auto;min-width:0;font:700 22px/1 var(--f-tk);letter-spacing:.02em;color:#fff;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.tp-pc{flex:none;font:700 17px/1 var(--f-num);letter-spacing:-.02em;color:rgb(var(--hi));text-shadow:0 0 18px rgba(var(--sc),.45)}
+.tp-cv{flex:none;position:relative;display:grid;place-items:center;width:31px;height:31px;border-radius:50%;
+  background:conic-gradient(rgb(var(--sc)) calc(var(--v) * 1%),rgba(127,140,160,.18) 0)}
+.tp-cv::before{content:"";position:absolute;inset:3px;border-radius:50%;background:#0B1018}
+.tp-cv b{position:relative;font:700 11.5px/1 var(--f-num);color:#EEF3FA}
+.tp-cv.hi b{color:rgb(var(--hi))}
+.tp-cv small{position:absolute;bottom:-9px;left:50%;transform:translateX(-50%);font:700 6.5px var(--f-num);letter-spacing:.14em;color:var(--ink-3,#5E6C82)}
+.tp-sub{display:flex;align-items:center;gap:7px;margin:7px 3px 3px;font:500 10.5px var(--f-num);color:var(--ink-3,#5E6C82);white-space:nowrap;overflow:hidden}
+.tp-sub .bu{color:rgb(var(--hi));padding:1px 6px;border-radius:4px;background:rgba(var(--sc),.13);font-weight:700;letter-spacing:.04em}
+.tp-sub .px{color:var(--ink-2,#9AA8BD)}
+.tp-ch{position:relative;flex:1 1 auto;min-height:0}
+.tp-ch .ichart{position:relative}
+.tp-ch .chip2{padding:0 3px;border-radius:3px}
+.tp-ch .chip2 b{border-radius:2px}
+.tp-wait,.tp-empty{display:grid;place-items:center;height:100%;font:500 12.5px/1.5 var(--f-ui);color:var(--ink-3,#5E6C82);text-align:center;
+  border-radius:10px;background:repeating-linear-gradient(135deg,rgba(127,140,160,.05) 0 8px,transparent 8px 16px)}
+.tp-empty{grid-column:1/-1;height:200px}
+/* the board underneath stops animating while the charts view covers it */
+body.ob-top-on #stage{visibility:hidden}

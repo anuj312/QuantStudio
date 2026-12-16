@@ -29,7 +29,11 @@
     var qs = "?sector=" + encodeURIComponent(feed.filter.sector) +
              "&side=" + encodeURIComponent(feed.filter.side) +
              "&sort=" + encodeURIComponent(feed.filter.sort);
-    return fetch("/api/ob/live/snapshot" + qs, { credentials: "same-origin" })
+    // a request that hangs (Wi-Fi, an antivirus web shield) is given up after 20 s, so `busy` never sticks and the
+    // next refresh still runs (user report: no auto refresh on a Windows PC)
+    var ac = typeof AbortController !== "undefined" ? new AbortController() : null;
+    var abortT = ac ? setTimeout(function () { ac.abort(); }, 20000) : 0;
+    return fetch("/api/ob/live/snapshot" + qs, { credentials: "same-origin", cache: "no-store", signal: ac ? ac.signal : undefined })
       .then(function (res) {
         if (!res.ok) throw new Error("feed " + res.status);
         return res.json();
@@ -46,7 +50,7 @@
         }
       })
       .catch(function (err) { console.warn("OBF_FEED load error:", err); })
-      .then(function () { busy = false; });
+      .then(function () { busy = false; if (abortT) clearTimeout(abortT); });
   }
 
   feed.load = load;
@@ -107,13 +111,13 @@
   };
 
   // Real-time SSE subscription to local server poll cycle & Kite connection state
+  var lastReloadAt = 0;
   if (!PEEK && typeof EventSource !== "undefined") {
     try {
-      var es = new EventSource("/api/events");
+      var es = null;
       var lastPoll = 0;
-      var lastReloadAt = 0;
       var staleWhileHidden = false;
-      es.addEventListener("state", function (ev) {
+      var onState = function (ev) {
         try {
           var st = JSON.parse(ev.data);
           if (st && st.feed && typeof feed.setHistory === "function") feed.setHistory(st.feed.history, st.feed.phase);
@@ -130,7 +134,7 @@
           if (st && st.lastPollAt && st.lastPollAt !== lastPoll) {
             var now = Date.now();
             if (lastPoll !== 0 && now - lastReloadAt >= 2500) {
-              if (typeof document !== "undefined" && document.hidden) {
+              if (typeof document !== "undefined" && document.hidden && now - lastReloadAt < 60000) {
                 staleWhileHidden = true;
               } else {
                 lastReloadAt = now;
@@ -140,7 +144,16 @@
             lastPoll = st.lastPollAt;
           }
         } catch (e) {}
-      });
+      };
+      // the browser reconnects on its own after a drop; if it gives up (stream closed), open a new one after 5 s
+      var connect = function () {
+        es = new EventSource("/api/events");
+        es.addEventListener("state", onState);
+        es.onerror = function () {
+          if (es.readyState === 2) { try { es.close(); } catch (e) {} setTimeout(connect, 5000); }
+        };
+      };
+      connect();
       if (typeof document !== "undefined" && document.addEventListener) {
         document.addEventListener("visibilitychange", function () {
           if (!document.hidden && staleWhileHidden) {
@@ -152,8 +165,12 @@
       }
     } catch (e) {}
   }
+  // safety net when the live stream is quiet or blocked: refresh if nothing landed for 30 s (60 s for a tab the
+  // browser reports as hidden, which Chrome on Windows also does for a covered window or a second screen)
   if (!PEEK) setInterval(function () {
-    if (typeof document !== "undefined" && document.hidden) return;
+    var hidden = typeof document !== "undefined" && document.hidden;
+    if (Date.now() - Math.max(feed.at || 0, lastReloadAt) < (hidden ? 60000 : 30000)) return;
+    lastReloadAt = Date.now();
     load();
-  }, 60000);
+  }, 10000);
 })();

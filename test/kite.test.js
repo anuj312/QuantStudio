@@ -531,9 +531,8 @@ test('service: a rejected Kite token falls back to the labelled demo and reports
   }
 });
 
-test('bandwidth: SSE stream is gzipped, flushed per event and slim; /api/state?lite=1 skips the universe', async () => {
+test('bandwidth: SSE stream is plain (never gzip-buffered), sent per event and slim; /api/state?lite=1 skips the universe', async () => {
   const http = require('node:http');
-  const zlib = require('node:zlib');
   const { createDashboardServer } = require('../src/server/server');
   const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'kite-gzip-'));
   const svc = new FlowService({ demo: true, dryRun: true, dbPath: path.join(tmp, 'f.db'), envPath: path.join(tmp, 'none.env') });
@@ -546,10 +545,13 @@ test('bandwidth: SSE stream is gzipped, flushed per event and slim; /api/state?l
 
     const events = await new Promise((resolve, reject) => {
       const req = http.get({ host: '127.0.0.1', port, path: '/api/events', headers: { 'Accept-Encoding': 'gzip' } }, res => {
-        assert.equal(res.headers['content-encoding'], 'gzip');
-        const gunzip = zlib.createGunzip();
+        // uncompressed on purpose: antivirus web shields and proxies hold gzip blocks back (no auto refresh on a
+        // Windows PC on the LAN); no-transform keeps proxies from re-encoding it
+        assert.equal(res.headers['content-encoding'], undefined);
+        assert.match(String(res.headers['cache-control']), /no-transform/);
+        res.setEncoding('utf8');
         let text = '';
-        gunzip.on('data', d => {
+        res.on('data', d => {
           text += d;
           // the initial event plus one broadcast must arrive without closing the stream
           if ((text.match(/^event: state$/gm) || []).length >= 2) {
@@ -557,7 +559,6 @@ test('bandwidth: SSE stream is gzipped, flushed per event and slim; /api/state?l
             resolve(text);
           }
         });
-        res.pipe(gunzip);
         setTimeout(() => svc.broadcastState(), 100);
       });
       req.on('error', err => (err.code === 'ECONNRESET' ? null : reject(err)));

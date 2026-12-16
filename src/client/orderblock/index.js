@@ -19,6 +19,7 @@ const STAGE_JS_MODULES = [
   '06-fx-inspector.js',
   '07-mobile-stack.js',
   '08-controls-boot.js',
+  '09-top-charts.js',
 ];
 
 let cachedCssBundle = null;

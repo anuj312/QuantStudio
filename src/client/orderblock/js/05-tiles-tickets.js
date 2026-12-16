@@ -603,7 +603,9 @@ function chartGeom(s, cw, ch, opt) {
   if (C.real) k0 = C.off;
   // real candles sit on a fixed session timeline (user request): 09:15 at the left edge, 15:30 at the right, filling
   // in from the left through the day; NOW follows the last candle. The page's own model keeps its fitted layout.
-  const n = C5N - k0, pitch = area / (C.real ? C5N : n), xs = x0;
+  // opt.fit (Bullish / Bearish charts view, user request: more room for the candles): real candles stretch across the
+  // width instead of the whole session, with at least two hours of slots so the first candles of the day stay normal
+  const n = C5N - k0, pitch = area / (C.real ? (opt.fit ? Math.max(n + 0.8, 24) : C5N) : n), xs = x0;
   const nowX = C.real ? Math.min(endX, Math.round(xs + n * pitch + Math.max(2, pitch * 0.4))) : endX;
   let lo = Math.min(L.SL, L.T2), hi = Math.max(L.SL, L.T2);
   for (let k = k0; k < C5N; k++) { lo = Math.min(lo, C.l[k]); hi = Math.max(hi, C.h[k]); }

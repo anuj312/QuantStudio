@@ -331,6 +331,13 @@ function obControlsMount() {
   pills.forEach(btn => {
     btn.addEventListener("click", () => {
       const nextSide = btn.dataset.side;
+      // user request: Bullish / Bearish open the top-8 charts view (09-top-charts.js), All goes back to the board
+      if (window.OBTOP && (OBF_FEED.filter ? OBF_FEED.filter.side : "ALL") === "ALL") {
+        pills.forEach(p => { p.classList.toggle("on", p === btn); p.setAttribute("aria-pressed", String(p === btn)); });
+        placeInd(true);
+        OBTOP.show(nextSide === "BULL" ? "bull" : nextSide === "BEAR" ? "bear" : null);
+        return;
+      }
       const prevSide = (OBF_FEED.filter && OBF_FEED.filter.side) || "ALL";
       if (nextSide === prevSide) return;
       pills.forEach(p => { p.classList.toggle("on", p === btn); p.setAttribute("aria-pressed", String(p === btn)); });
