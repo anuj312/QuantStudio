@@ -54,36 +54,54 @@ const OBTOP = (() => {
   const tkSize = t => { const n = String(t).length; return n <= 7 ? 22 : n === 8 ? 20 : n === 9 ? 18.5 : n === 10 ? 17 : 15.5; };
   const esc = v => String(v == null ? '' : v).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 
+  // Refreshes update the cards in place (user request: no blink every 5 s). Cards are only created when a slot is new,
+  // so their entry animation plays once; a header is rewritten only when its text changed; a new chart is drawn next
+  // to the old one and the old one removed in the same task, so the browser never paints an empty card.
   function render(force) {
     if (!side || !root) return;
     place();
     const rows = list(), grid = root.querySelector('.tp-grid');
     const W = window.innerWidth, key = side + '|' + W + 'x' + window.innerHeight + '|' + document.documentElement.dataset.theme;
     if (!force && M === lastM && key === lastKey) return;
+    const sideChanged = grid.dataset.side !== side;
     lastM = M; lastKey = key;
-    grid.innerHTML = '';
     if (!rows.length) {
+      grid.dataset.side = side;
       grid.innerHTML = `<div class="tp-empty">No ${side === 'bear' ? 'bearish' : 'bullish'} stocks on the board right now.</div>`;
       return;
     }
+    if (sideChanged || grid.querySelector('.tp-empty')) grid.innerHTML = '';
+    grid.dataset.side = side;
+    let cards = [...grid.querySelectorAll('.tp-card')];
+    while (cards.length > rows.length) cards.pop().remove();
+    const fresh = [];
     rows.forEach((r, i) => {
-      const c = document.createElement('article');
-      c.className = `tp-card ${side}`; c.setAttribute('role', 'listitem'); c.style.animationDelay = (i * 35) + 'ms';
+      let c = cards[i];
+      if (!c) {
+        c = document.createElement('article');
+        c.setAttribute('role', 'listitem'); c.style.animationDelay = (i * 35) + 'ms';
+        c.innerHTML = '<div class="tp-head"></div><div class="tp-ch"></div>';
+        grid.appendChild(c); cards[i] = c; fresh.push(i);
+      }
+      c.className = `tp-card ${side}`;
       c.style.setProperty('--sc', SC[r.s.side]); c.style.setProperty('--hi', SCHI[r.s.side]);
-      c.innerHTML = head(r) + '<div class="tp-ch"></div>';
-      grid.appendChild(c);
+      const hd = c.querySelector('.tp-head'), html = head(r);
+      if (hd.dataset.html !== html) { hd.innerHTML = html; hd.dataset.html = html; }
     });
-    // charts after layout, at the cards' real size
-    requestAnimationFrame(() => {
-      const cards = grid.querySelectorAll('.tp-card');
-      rows.forEach((r, i) => {
-        const box = cards[i] && cards[i].querySelector('.tp-ch'); if (!box) return;
-        const w = Math.floor(box.clientWidth), h = Math.floor(box.clientHeight);
-        if (w < 120 || h < 80) return;
-        if (!r.s.L || r.s.event) { box.innerHTML = '<div class="tp-wait">Waiting for the first 5-minute candles</div>'; return; }
-        chart(box, r.s, w, h);
-      });
+    const draw = () => rows.forEach((r, i) => {
+      const box = cards[i] && cards[i].querySelector('.tp-ch'); if (!box) return;
+      const w = Math.floor(box.clientWidth), h = Math.floor(box.clientHeight);
+      if (w < 120 || h < 80) return;
+      const old = [...box.children];
+      if (!r.s.L || r.s.event) {
+        if (!box.querySelector('.tp-wait')) box.innerHTML = '<div class="tp-wait">Waiting for the first 5-minute candles</div>';
+        return;
+      }
+      chart(box, r.s, w, h);
+      old.forEach(e => e.remove());
     });
+    // brand-new cards need one layout pass for their real size; existing cards are redrawn straight away
+    if (fresh.length) requestAnimationFrame(draw); else draw();
   }
 
   // compact price tags (user request: R1 / R2 / Z / S1 small, more room for the candles). The shared chip spec

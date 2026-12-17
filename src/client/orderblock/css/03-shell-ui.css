@@ -1449,7 +1449,10 @@ body.ob-swap-run #tickets > .ticket { transform-origin: 50% var(--swap-to, 100%)
 .tp-sub .bu{color:rgb(var(--hi));padding:1px 6px;border-radius:4px;background:rgba(var(--sc),.13);font-weight:700;letter-spacing:.04em}
 .tp-sub .px{color:var(--ink-2,#9AA8BD)}
 .tp-ch{position:relative;flex:1 1 auto;min-height:0}
+.tp-head{display:contents}
 .tp-ch .ichart{position:relative}
+/* while a refresh swaps charts, the new one sits on top of the old for the same instant */
+.tp-ch>.ichart+.ichart{position:absolute;inset:0}
 .tp-ch .chip2{padding:0 3px;border-radius:3px}
 .tp-ch .chip2 b{border-radius:2px}
 .tp-wait,.tp-empty{display:grid;place-items:center;height:100%;font:500 12.5px/1.5 var(--f-ui);color:var(--ink-3,#5E6C82);text-align:center;
@@ -1457,3 +1460,42 @@ body.ob-swap-run #tickets > .ticket { transform-origin: 50% var(--swap-to, 100%)
 .tp-empty{grid-column:1/-1;height:200px}
 /* the board underneath stops animating while the charts view covers it */
 body.ob-top-on #stage{visibility:hidden}
+
+/* ===== Top 3 bullish / bearish sectors in one line in the top bar (in place of the search field; Ctrl/⌘ K still
+   searches). The strip takes the free width left of the pills; sector names shorten (…) on narrow screens. ===== */
+.ob-top-bar .ob-bar-left { flex: 1 1 auto; min-width: 0; }
+#obFindHost { flex: 1 1 auto; min-width: 0; width: auto; max-width: 820px; }
+#obSecTop { display: flex; align-items: center; gap: 6px; width: 100%; height: 30px; min-width: 0; }
+#obSecTop .ost-find { flex: none; display: grid; place-items: center; width: 28px; height: 28px; padding: 0; border-radius: 7px;
+  border: 1px solid rgba(255,255,255,.08); background: rgba(18,25,38,.9); color: var(--ink-3, #7C8BA1); cursor: pointer; transition: border-color .15s, color .15s; }
+#obSecTop .ost-find:hover { color: #EEF3FA; border-color: rgba(255,255,255,.2); }
+#obSecTop .ost-find svg { width: 13px; height: 13px; fill: none; stroke: currentColor; stroke-width: 1.9; stroke-linecap: round; }
+#obSecTop .ost-g { flex: 0 1 auto; min-width: 0; display: flex; align-items: center; gap: 4px; height: 28px; }
+#obSecTop .ost-g i { flex: none; font: 700 10px/1 var(--f-ui, sans-serif); font-style: normal; }
+#obSecTop .ost-g.bull i { color: #26C281; } #obSecTop .ost-g.bear i { color: #FF4D6A; }
+#obSecTop .ost-sep { flex: none; width: 1px; height: 18px; background: rgba(255,255,255,.12); }
+#obSecTop .ost-c { flex: 0 1 auto; min-width: 46px; display: inline-flex; align-items: center; gap: 5px; height: 26px; padding: 0 7px; margin: 0;
+  border: 0; border-radius: 6px; cursor: pointer; font: 600 11.5px/1 var(--f-ui, "Inter Tight", sans-serif); letter-spacing: .01em; color: #C9D4E5; white-space: nowrap;
+  transition: background .15s, box-shadow .15s; }
+#obSecTop .ost-c span { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+#obSecTop .ost-c b { flex: none; font: 800 13px/1 var(--f-num, "JetBrains Mono", monospace); font-variant-numeric: tabular-nums; }
+#obSecTop .bull .ost-c { background: rgba(38,194,129,.09); box-shadow: inset 0 0 0 1px rgba(38,194,129,.16); } #obSecTop .bull .ost-c b { color: #3DDC97; }
+#obSecTop .bear .ost-c { background: rgba(255,77,106,.09); box-shadow: inset 0 0 0 1px rgba(255,77,106,.16); } #obSecTop .bear .ost-c b { color: #FF6B83; }
+#obSecTop .bull .ost-c:hover, #obSecTop .bull .ost-c.on { background: rgba(38,194,129,.2); box-shadow: inset 0 0 0 1px rgba(38,194,129,.5); }
+#obSecTop .bear .ost-c:hover, #obSecTop .bear .ost-c.on { background: rgba(255,77,106,.2); box-shadow: inset 0 0 0 1px rgba(255,77,106,.5); }
+#obSecTop .ost-g em { font: 500 10px/1 var(--f-ui, sans-serif); font-style: normal; color: var(--ink-3, #7C8BA1); }
+/* the SECTOR menu is removed (user request): the sectors strip filters the board instead */
+.ob-top-bar .obc-group:has(#obSecSel) { display: none; }
+#obSecTop .ost-x { flex: none; background: rgba(124,140,255,.14); box-shadow: inset 0 0 0 1px rgba(124,140,255,.45); color: #C9D2FF; }
+#obSecTop .ost-x:hover { background: rgba(124,140,255,.24); }
+/* room for the one-line strip: the menus' SECTOR / SORT captions go on screens up to 1600px (the menus stay) */
+@media (max-width: 1600px) { .ob-top-bar .obc-group .obc-lbl { display: none; } }
+/* room for the bigger sector chips: up to 1560px the market pill keeps Open / Closed but drops its countdown, and up
+   to 1440px the side pills drop their counts */
+@media (max-width: 1560px) { #obMarketStatus .ob-mkt-sep, #obMarketStatus .ob-mkt-count { display: none; } }
+@media (max-width: 1440px) { .ob-top-bar .obc-pill .obc-cnt { display: none; } }
+/* the search field: hidden until Ctrl/⌘ K or the magnifier, then it opens over the sectors */
+body #obFindHost #obFind { position: absolute !important; left: 0 !important; top: 50% !important; transform: translateY(-50%) !important; z-index: 6; width: auto; }
+body #obFindHost #obFind:not(.open):not(:focus-within) { pointer-events: none; }
+body #obFindHost #obFind:not(.open):not(:focus-within) .obf-f { opacity: 0; pointer-events: none; }
+#obFindHost:has(#obFind.open) #obSecTop, #obFindHost:has(#obFind :focus) #obSecTop { visibility: hidden; }

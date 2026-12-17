@@ -484,6 +484,48 @@ function obControlsPlace() {
   }
 }
 
+/* top 3 bullish and top 3 bearish sectors in one line in the top bar, where the search field was (user request). The search is
+   still there: Ctrl/⌘ K or the small magnifier opens it on top of the sectors. A click on a sector picks it in the
+   SECTOR menu (again on the picked one goes back to All). Rewritten only when the text changes (no flicker). */
+function obSecTopRender() {
+  const host = document.getElementById("obFindHost");
+  if (!host || OB_PEEK) return;
+  let box = document.getElementById("obSecTop");
+  if (!box) {
+    box = document.createElement("div"); box.id = "obSecTop";
+    host.insertBefore(box, host.firstChild);
+    box.addEventListener("click", e => {
+      if (e.target.closest(".ost-find")) { obFindOpen(); return; }
+      const b = e.target.closest("[data-sec]"); if (!b) return;
+      // the SECTOR menu was removed (user request): the strip filters the board itself; the lit sector or the ✕ chip
+      // goes back to All
+      const cur = (OBF_FEED.filter && OBF_FEED.filter.sector) || "ALL";
+      const next = b.classList.contains("ost-x") || cur === b.dataset.sec ? "ALL" : b.dataset.sec;
+      const sel = document.getElementById("obSecSel"); if (sel) sel.value = next;
+      OBF_FEED.load({ sector: next });
+      obSecTopRender();
+    });
+  }
+  const meta = (M && M.D && M.D.meta) || {};
+  const all = Array.isArray(meta.allSectors) && meta.allSectors.length ? meta.allSectors : ((OBF_FEED.data && OBF_FEED.data.sectors) || []);
+  const secs = all.filter(x => x && x.sec && Number.isFinite(+x.chg));
+  const bull = secs.filter(x => x.chg > 0).sort((a, b) => b.chg - a.chg).slice(0, 3);
+  const bear = secs.filter(x => x.chg < 0).sort((a, b) => a.chg - b.chg).slice(0, 3);
+  const cur = (OBF_FEED.filter && OBF_FEED.filter.sector) || "ALL";
+  const esc = v => String(v).replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+  const chip = x => `<button type="button" class="ost-c${x.sec === cur ? " on" : ""}" data-sec="${esc(x.sec)}" title="${esc(x.sec)} ${x.chg >= 0 ? "+" : "−"}${Math.abs(x.chg).toFixed(2)}% · ${x.n || ""} stocks · click to filter">` +
+    `<span>${esc(x.sec)}</span><b>${x.chg >= 0 ? "+" : "−"}${Math.abs(x.chg).toFixed(1)}%</b></button>`;
+  const row = (cls, arrow, list) => `<div class="ost-g ${cls}"><i aria-hidden="true">${arrow}</i>` +
+    (list.length ? list.map(chip).join("") : `<em>none</em>`) + `</div>`;
+  // a sector picked earlier that is not among the six right now still shows, as a ✕ chip back to All
+  const shown = bull.concat(bear).some(x => x.sec === cur);
+  const clear = cur !== "ALL" && !shown ? `<button type="button" class="ost-c ost-x on" data-sec="${esc(cur)}" title="Showing ${esc(cur)} only · click for all sectors"><span>✕ ${esc(cur)}</span></button>` : "";
+  const html = `<button type="button" class="ost-find" aria-label="Search stocks (${OB_MAC ? "⌘K" : "Ctrl K"})" title="Search stocks (${OB_MAC ? "⌘K" : "Ctrl K"})">` +
+    `<svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="8.6" cy="8.6" r="5.6"/><path d="M12.8 12.8L17 17"/></svg></button>` +
+    `${row("bull", "▲", bull)}<span class="ost-sep" aria-hidden="true"></span>${row("bear", "▼", bear)}${clear}`;
+  if (box._html !== html) { box.innerHTML = html; box._html = html; }
+}
+
 /* ================= main ================= */
 let M = null, G = null;
 const TX_REAL = 11.6, TX_MAX = 1.39;
@@ -542,7 +584,7 @@ function renderStage() {
   buildTickets(M, G, $('#tickets'));
   const f = $('#footer'); if (f) { css(f, { top: S.Hd - 21 }); f.textContent = FOOT_TXT; }
   if (typeof afterRender === 'function') afterRender();
-  obFindRestore(obKeep); obControlsPlace();   // the field placed over the new stage, the pin and the list back (terminal_find.js)
+  obFindRestore(obKeep); obControlsPlace(); obSecTopRender();   // the field placed over the new stage, the pin and the list back (terminal_find.js)
   obRestoreHoverAfterRender(prevHover);
 }
 function obSnapDigest(d) {
