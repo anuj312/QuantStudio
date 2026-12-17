@@ -111,13 +111,14 @@
   };
 
   // Real-time SSE subscription to local server poll cycle & Kite connection state
-  var lastReloadAt = 0;
+  var lastReloadAt = 0, lastSseAt = 0;
   if (!PEEK && typeof EventSource !== "undefined") {
     try {
       var es = null;
       var lastPoll = 0;
       var staleWhileHidden = false;
       var onState = function (ev) {
+        lastSseAt = Date.now();
         try {
           var st = JSON.parse(ev.data);
           if (st && st.feed && typeof feed.setHistory === "function") feed.setHistory(st.feed.history, st.feed.phase);
@@ -165,11 +166,13 @@
       }
     } catch (e) {}
   }
-  // safety net when the live stream is quiet or blocked: refresh if nothing landed for 30 s (60 s for a tab the
-  // browser reports as hidden, which Chrome on Windows also does for a covered window or a second screen)
+  // safety net when the live stream is quiet or blocked: refresh if nothing landed for 30 s, or 90 s while the stream
+  // is healthy (it already triggers a reload after every server poll), or 60 s for a tab the browser reports as hidden
+  // (Chrome on Windows also does that for a covered window or a second screen; it also keeps Render awake)
   if (!PEEK) setInterval(function () {
     var hidden = typeof document !== "undefined" && document.hidden;
-    if (Date.now() - Math.max(feed.at || 0, lastReloadAt) < (hidden ? 60000 : 30000)) return;
+    var wait = hidden ? 60000 : Date.now() - lastSseAt < 75000 ? 90000 : 30000;
+    if (Date.now() - Math.max(feed.at || 0, lastReloadAt) < wait) return;
     lastReloadAt = Date.now();
     load();
   }, 10000);

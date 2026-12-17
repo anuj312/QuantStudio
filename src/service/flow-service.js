@@ -160,8 +160,14 @@ class FlowService {
       if (!this.feed || this.isPolling) return;
       if (this.refreshFromFeed() > 0) {
         this.recomputeFromCurrentStocks();
-        this.broadcast('tick', { ts: Date.now(), feed: this.feed.mode });
-        this.broadcastState();
+        // live ticks re-rank about once a second; open pages are told (and reload the board) at most every 5 s
+        // (user choice: 5 s live refresh; every ~1 s cost ~5.6 GB/month per browser on Render's bandwidth)
+        const now = Date.now();
+        if (now - (this.lastTickBroadcastAt || 0) >= 5000) {
+          this.lastTickBroadcastAt = now;
+          this.broadcast('tick', { ts: now, feed: this.feed.mode });
+          this.broadcastState();
+        }
       }
     }, 900);
     this.tickTimer.unref?.();
