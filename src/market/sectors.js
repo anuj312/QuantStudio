@@ -69,6 +69,7 @@ const SECTOR_DEFINITIONS = Object.freeze({
   DURABLES: [
     'INDUSTOWER', 'HAVELLS', 'KEI', 'POLYCAB', 'CROMPTON', 'VOLTAS', 'PGEL',
     'DIXON', 'SRF', 'NAVINFLUOR', 'IDEA',
+    'BHARTIARTL',   // telecom, with IDEA and INDUSTOWER (user choice; it was alone in OTHERS)
   ],
   LOGISTICS: [
     'CONCOR', 'DELHIVERY', 'INDIGO', 'INDHOTEL', 'BLUESTARCO',

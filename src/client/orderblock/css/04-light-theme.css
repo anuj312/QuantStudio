@@ -382,3 +382,4 @@
 :root[data-theme=light] #obSecTop .ost-sep{background:var(--hair)}
 :root[data-theme=light] #obSecTop .bull .ost-c{box-shadow:inset 0 0 0 1px rgba(22,150,95,.18)} :root[data-theme=light] #obSecTop .bear .ost-c{box-shadow:inset 0 0 0 1px rgba(214,48,76,.18)}
 :root[data-theme=light] #obSecTop .ost-x{background:var(--acc-wash);box-shadow:inset 0 0 0 1px var(--acc-line);color:var(--ink)}
+:root[data-theme=light] #obSecTop .ost-c b.up{color:#11885A} :root[data-theme=light] #obSecTop .ost-c b.dn{color:#C42645}

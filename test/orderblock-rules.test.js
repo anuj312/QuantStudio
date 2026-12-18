@@ -68,3 +68,45 @@ test('order blocks: reference stop sits 0.5 × ATR beyond the zone', () => {
   const atr = tail.reduce((s, c) => s + (c[2] - c[3]), 0) / tail.length;
   assert.equal(info.referencePlan.invalidation, Number((info.primaryOB.bot - OB_RULES.stopAtr * atr).toFixed(2)));
 });
+
+// ---- Clean Strength (Setup Score sort) ----
+const { computeCleanStrength, avgDailyRangePct, pathCleanliness, compareOrderBlockCandidates } = require('../src/engine/orderblock-ranking');
+const bars5From = closes => closes.map((c, i) => ({ ts: i * 300000, o: i ? closes[i - 1] : c, h: c + 0.2, l: c - 0.2, c, v: 1000 }));
+const dailyFlat = (n, rangePct, px = 100) => Array.from({ length: n }, (_, i) => ({ date: `2026-10-${String(i + 1).padStart(2, '0')}`, o: px, h: px * (1 + rangePct / 200), l: px * (1 - rangePct / 200), c: px }));
+
+test('clean strength: a straight trend is clean, a run-up that came back is choppy and scores 0', () => {
+  const trend = bars5From([100, 100.4, 100.8, 101.1, 101.6, 102, 102.3, 102.7]);
+  const roundTrip = bars5From([100, 101.5, 103, 104, 102.5, 101, 100.6, 100.5]);
+  assert.ok(pathCleanliness(trend, true) > 0.95);
+  assert.ok(pathCleanliness(roundTrip, true) < 0.2);
+  const daily = dailyFlat(50, 2);
+  const a = computeCleanStrength({ chgPct: 2.7 }, true, { daily, bars5: trend });
+  const b = computeCleanStrength({ chgPct: 2.7 }, true, { daily, bars5: roundTrip });
+  assert.ok(a.score > 1 && !a.choppy);
+  assert.equal(b.score, 0); assert.equal(b.choppy, true);
+});
+
+test('clean strength: the move is measured against the stock\'s own normal day (50 sessions)', () => {
+  assert.ok(Math.abs(avgDailyRangePct(dailyFlat(60, 2)) - 2) < 0.05);
+  const bars5 = bars5From([100, 100.5, 101, 101.5, 102, 102.5]);
+  const quiet = computeCleanStrength({ chgPct: 2.4 }, true, { daily: dailyFlat(50, 1.2), bars5 });   // 2x its normal day
+  const wild = computeCleanStrength({ chgPct: 4.0 }, true, { daily: dailyFlat(50, 5), bars5 });      // under its normal day
+  assert.ok(quiet.score > wild.score, `quiet ${quiet.score} vs wild ${wild.score}`);
+});
+
+test('clean strength: a bear needs a falling path; no history falls back to a 2% day and a neutral path', () => {
+  const falling = bars5From([100, 99.6, 99.1, 98.7, 98.2]);
+  assert.ok(pathCleanliness(falling, false) > 0.95);
+  assert.equal(pathCleanliness(falling, true), 0);
+  const none = computeCleanStrength({ chgPct: -1 }, false, {});
+  assert.equal(none.adr, 2); assert.equal(none.clean, 0.5); assert.equal(none.score, 0.25);
+});
+
+test('setup score sort ranks by clean strength first; other sorts ignore it', () => {
+  const mk = (sym, chgPct, score) => ({ symbol: sym, chgPct, rupeeFlowCr: 1, cleanStrength: { score } });
+  const choppyBig = mk('BIG', 4.5, 0), cleanSmall = mk('CLEAN', 2.4, 1.9);
+  const setup = [choppyBig, cleanSmall].sort((x, y) => compareOrderBlockCandidates(x, y, true, 'SETUP_SCORE'));
+  assert.deepEqual(setup.map(x => x.symbol), ['CLEAN', 'BIG']);
+  const gains = [cleanSmall, choppyBig].sort((x, y) => compareOrderBlockCandidates(x, y, true, 'MAX_GAINS'));
+  assert.deepEqual(gains.map(x => x.symbol), ['BIG', 'CLEAN']);
+});

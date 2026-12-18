@@ -14,6 +14,7 @@ const {
   getDirectionalFlowMetrics,
   computeSetupScore,
   compareOrderBlockCandidates,
+  computeCleanStrength,
 } = require('../engine/orderblock-ranking');
 const { SignalEngine } = require('../engine/signals');
 const { createOutcomeSeed, advanceOutcome, buildEdgeReport } = require('../engine/outcomes');
@@ -359,6 +360,21 @@ class FlowService {
       universeTotal: all.length,
     };
 
+    // Setup Score sort: attach each stock's Clean Strength (move vs its own 50-session daily range x how clean
+    // today's 5-minute path is) before ranking; other sorts are untouched
+    const cleanState = this.feed?.state || null;
+    for (const list of [rawBulls, rawBears]) {
+      const isBull = list === rawBulls;
+      for (const c of list) {
+        if (sort !== 'SETUP_SCORE') { c.cleanStrength = null; continue; }
+        const st = cleanState ? cleanState.get(c.symbol) : null;
+        c.cleanStrength = computeCleanStrength(c, isBull, {
+          daily: st ? st.daily : null,
+          bars5: cleanState ? cleanState.bars(c.symbol, 5) : null,
+        });
+      }
+    }
+
     rawBulls.sort((a, b) => compareOrderBlockCandidates(a, b, true, sort));
     rawBears.sort((a, b) => compareOrderBlockCandidates(a, b, false, sort));
 
@@ -425,7 +441,12 @@ class FlowService {
         flowTotal: dirFlow.total,
         flowCr: Number(c.rupeeFlowCr || 0),
         strengthScore: dirFlow.strengthInDir,
-        setupScore: computeSetupScore(c, isBull),
+        // with the Setup Score sort, CONV blends Clean Strength (60%: 2x the normal day, cleanly, is full marks)
+        // with the earlier setup points (40%: flow, momentum, order-block proximity)
+        setupScore: c.cleanStrength
+          ? Math.round(Math.min(100, (c.cleanStrength.score / 2) * 100) * 0.6 + computeSetupScore(c, isBull) * 0.4)
+          : computeSetupScore(c, isBull),
+        ...(c.cleanStrength ? { cs: c.cleanStrength } : {}),
         obStr: Number(
           (isBull ? c.bestBullOB?.str || c.primaryOB?.str : c.bestBearOB?.str || c.primaryOB?.str) || 1.5
         ),

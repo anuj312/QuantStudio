@@ -20,13 +20,13 @@ const IST = iso => Date.parse(`${iso}+05:30`);
 
 // ---------------------------------------------------------------- sectors
 
-test('sectors: first non-index group wins, NIFTY-50-only names go to OTHERS', () => {
+test('sectors: first non-index group wins; OTHERS is only listed while some name falls into it', () => {
   assert.equal(sectors.SECTOR_OF.get('ADANIENT'), 'METAL'); // also in NIFTY_50, METAL comes first
-  assert.equal(sectors.SECTOR_OF.get('BHARTIARTL'), 'OTHERS'); // only in NIFTY_50
+  assert.equal(sectors.SECTOR_OF.get('BHARTIARTL'), 'DURABLES'); // listed with the telecom names (was alone in OTHERS)
   assert.equal(sectors.SECTOR_OF.get('SBIN'), 'PSUBANK');
   assert.equal(sectors.SECTOR_OF.get('M&M'), 'AUTO');
   assert.ok(!sectors.SECTORS.includes('NIFTY_50'));
-  assert.equal(sectors.SECTORS.at(-1), 'OTHERS');
+  assert.ok(!sectors.SECTORS.includes('OTHERS'), 'every stock in the map has a sector (BHARTIARTL moved to DURABLES)');
   assert.equal(sectors.displayName('PSUBANK'), 'PSU BANK');
   assert.equal(sectors.displayName('FINSERVICE'), 'FIN SERVICE');
   assert.equal(sectors.sectorFor('sbin'), 'PSU BANK');
@@ -593,7 +593,7 @@ test('demo feed: every sector-map symbol is priced, ranked and gets bars; the se
     assert.equal(syms.size, sectors.ALL_SYMBOLS.length);
     for (const s of sectors.ALL_SYMBOLS) assert.ok(syms.has(s), s);
     const sectorNames = new Set(svc.state.allRanked.map(c => c.sector));
-    assert.ok(sectorNames.has('PSU BANK') && sectorNames.has('OTHERS'));
+    assert.ok(sectorNames.has('PSU BANK') && sectorNames.has('DURABLES') && !sectorNames.has('OTHERS'));
 
     const snap = await svc.getOrderBlockFunnelSnapshot({ sector: 'ALL' });
     assert.ok(snap.meta.universe.real_charts >= 30, 'top tiles have volume-at-price data');

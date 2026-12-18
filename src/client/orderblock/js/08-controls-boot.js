@@ -509,12 +509,15 @@ function obSecTopRender() {
   const meta = (M && M.D && M.D.meta) || {};
   const all = Array.isArray(meta.allSectors) && meta.allSectors.length ? meta.allSectors : ((OBF_FEED.data && OBF_FEED.data.sectors) || []);
   const secs = all.filter(x => x && x.sec && Number.isFinite(+x.chg));
-  const bull = secs.filter(x => x.chg > 0).sort((a, b) => b.chg - a.chg).slice(0, 3);
-  const bear = secs.filter(x => x.chg < 0).sort((a, b) => a.chg - b.chg).slice(0, 3);
+  // always three a side (user request): the 3 strongest and the 3 weakest sectors, even on a day when nearly all are
+  // up (or down); the % keeps its own sign and colour
+  const ranked = secs.slice().sort((a, b) => b.chg - a.chg);
+  const bull = ranked.slice(0, 3);
+  const bear = ranked.slice(3).reverse().slice(0, 3);
   const cur = (OBF_FEED.filter && OBF_FEED.filter.sector) || "ALL";
   const esc = v => String(v).replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
   const chip = x => `<button type="button" class="ost-c${x.sec === cur ? " on" : ""}" data-sec="${esc(x.sec)}" title="${esc(x.sec)} ${x.chg >= 0 ? "+" : "−"}${Math.abs(x.chg).toFixed(2)}% · ${x.n || ""} stocks · click to filter">` +
-    `<span>${esc(x.sec)}</span><b>${x.chg >= 0 ? "+" : "−"}${Math.abs(x.chg).toFixed(1)}%</b></button>`;
+    `<span>${esc(x.sec)}</span><b class="${x.chg >= 0 ? "up" : "dn"}">${x.chg >= 0 ? "+" : "−"}${Math.abs(x.chg).toFixed(1)}%</b></button>`;
   const row = (cls, arrow, list) => `<div class="ost-g ${cls}"><i aria-hidden="true">${arrow}</i>` +
     (list.length ? list.map(chip).join("") : `<em>none</em>`) + `</div>`;
   // a sector picked earlier that is not among the six right now still shows, as a ✕ chip back to All

@@ -389,7 +389,8 @@ class KiteFeed extends EventEmitter {
       try {
         let c = cache[sym];
         if (!c) {
-          const eq = await this.client.historical(st.token, 'day', now - 20 * DAY_MS, now);
+          // ~50 sessions of daily candles: the Setup Score sort measures today's move against each stock's normal day
+          const eq = await this.client.historical(st.token, 'day', now - 80 * DAY_MS, now);
           let fut = [];
           if (st.futToken) {
             fut = await this.client.historical(st.futToken, 'day', now - 20 * DAY_MS, now, { oi: true });

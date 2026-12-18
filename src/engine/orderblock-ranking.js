@@ -314,6 +314,52 @@ function computeSetupScore(c, isBull) {
   return Math.round((flowPts + momPts + obPts) * 10) / 10;
 }
 
+/**
+ * Clean Strength (Setup Score sort): how far a stock moved for *that* stock, times how cleanly it got there.
+ *   strength    = |today's % move| / its average daily range % over the last (up to) 50 completed sessions
+ *   cleanliness = signed efficiency of today's 5-minute path from 09:20 (after the opening noise):
+ *                 net move in the side's direction / total up-and-down travel of the closes, 0..1
+ *   clean       = strength x cleanliness; a choppy path (cleanliness < 0.2: ran up and came back) scores 0
+ * Without daily history the previous session's range (or 2%) stands in for the average; without candles yet
+ * the cleanliness is a neutral 0.5, so the first minutes rank by normalised move alone.
+ */
+const CLEAN_SESSIONS = 50;
+const CLEAN_CHOPPY = 0.2;
+function avgDailyRangePct(daily) {
+  const rows = Array.isArray(daily) ? daily.slice(-CLEAN_SESSIONS) : [];
+  let sum = 0, n = 0;
+  for (let i = 0; i < rows.length; i++) {
+    const r = rows[i], base = i > 0 ? rows[i - 1].c : r.o;
+    if (!(r.h > 0) || !(r.l > 0) || !(base > 0) || r.h < r.l) continue;
+    // true range, so gaps count as part of a stock's normal day
+    const tr = Math.max(r.h - r.l, Math.abs(r.h - base), Math.abs(r.l - base));
+    sum += (tr / base) * 100; n += 1;
+  }
+  return n ? sum / n : null;
+}
+function pathCleanliness(bars5, isBull) {
+  const bars = Array.isArray(bars5) ? bars5.filter(b => b && Number.isFinite(b.c) && b.c > 0) : [];
+  if (bars.length < 2) return null;
+  // from the close of the 09:15-09:20 bar: the opening minutes are noise
+  const start = bars.length >= 3 ? 0 : -1;
+  let prev = start === 0 ? bars[0].c : bars[0].o, travel = 0;
+  for (let i = start === 0 ? 1 : 0; i < bars.length; i++) { travel += Math.abs(bars[i].c - prev); prev = bars[i].c; }
+  const first = start === 0 ? bars[0].c : bars[0].o;
+  const net = (bars[bars.length - 1].c - first) * (isBull ? 1 : -1);
+  if (!(travel > 0)) return 0;
+  return Math.max(0, Math.min(1, net / travel));
+}
+function computeCleanStrength(c, isBull, { daily = null, bars5 = null } = {}) {
+  const absChg = Math.abs(Number(c.chgPct || 0));
+  let adr = avgDailyRangePct(daily);
+  if (!(adr > 0)) adr = 2;
+  const strength = absChg / Math.max(0.3, adr);
+  const er = pathCleanliness(bars5, isBull);
+  const clean = er === null ? 0.5 : er;
+  const score = clean < CLEAN_CHOPPY ? 0 : strength * clean;
+  return { score: Math.round(score * 1000) / 1000, strength: round2(strength), clean: round2(clean), adr: round2(adr), choppy: clean < CLEAN_CHOPPY };
+}
+
 function compareOrderBlockCandidates(a, b, isBull, sort = 'MAX_GAINS') {
   const dir = isBull ? 1 : -1;
   const absChgA = Math.abs(Number(a.chgPct || 0));
@@ -324,7 +370,10 @@ function compareOrderBlockCandidates(a, b, isBull, sort = 'MAX_GAINS') {
   const dirB = getDirectionalFlowMetrics(b, isBull);
 
   if (sort === 'SETUP_SCORE') {
+    // Clean Strength first (when the snapshot attached it), then the earlier setup ordering breaks ties
+    const csA = a.cleanStrength ? a.cleanStrength.score : null, csB = b.cleanStrength ? b.cleanStrength.score : null;
     return (
+      (csA !== null && csB !== null ? csB - csA : 0) ||
       Number(dirB.aligned) - Number(dirA.aligned) ||
       computeSetupScore(b, isBull) - computeSetupScore(a, isBull) ||
       dirB.agreeInDir - dirA.agreeInDir ||
@@ -358,5 +407,8 @@ module.exports = {
   chartOrderBlocks,
   getDirectionalFlowMetrics,
   computeSetupScore,
+  computeCleanStrength,
+  avgDailyRangePct,
+  pathCleanliness,
   compareOrderBlockCandidates,
 };

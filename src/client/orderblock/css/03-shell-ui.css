@@ -1499,3 +1499,5 @@ body #obFindHost #obFind { position: absolute !important; left: 0 !important; to
 body #obFindHost #obFind:not(.open):not(:focus-within) { pointer-events: none; }
 body #obFindHost #obFind:not(.open):not(:focus-within) .obf-f { opacity: 0; pointer-events: none; }
 #obFindHost:has(#obFind.open) #obSecTop, #obFindHost:has(#obFind :focus) #obSecTop { visibility: hidden; }
+/* the % follows its own sign: a weakest-3 sector that is still up shows green, a strongest-3 still down shows red */
+#obSecTop .ost-c b.up { color: #3DDC97; } #obSecTop .ost-c b.dn { color: #FF6B83; }
