@@ -174,7 +174,7 @@ function obPulsePaint(Z, f) {
   P.dots.forEach(d => {
     const s = d.s; if (Math.abs(s.c) < 1 || s.event) return;
     const cx = at(d), L = Math.min(46, 0.4 * Math.abs(cx - xz)); if (L < 1) return;
-    const dir = Math.sign(s.c), xa = cx - dir * L, rgb = s.sel ? SCHI[s.side] : SC[s.side], g = x.createLinearGradient(xa, 0, cx, 0);
+    const dir = s.side || Math.sign(s.c), xa = cx - dir * L, rgb = s.sel ? SCHI[s.side] : SC[s.side], g = x.createLinearGradient(xa, 0, cx, 0);
     g.addColorStop(0, `rgba(${rgb},0)`); g.addColorStop(1, `rgba(${rgb},${s.sel ? .55 : .3})`); x.fillStyle = g; x.fillRect(Math.min(xa, cx), d.y - d.r * 0.55, L, d.r * 1.1);
   });
   const dot = d => {

@@ -316,7 +316,8 @@ function computeSetupScore(c, isBull) {
 
 /**
  * Clean Strength (Setup Score sort): how far a stock moved for *that* stock, times how cleanly it got there.
- *   strength    = |today's % move| / its average daily range % over the last (up to) 50 completed sessions
+ *   strength    = |today's % move| (from the 09:15-09:20 candle's close, else the % change from the previous close)
+ *                 / its average daily range % over the last (up to) 50 completed sessions
  *   cleanliness = signed efficiency of today's 5-minute path from 09:20 (after the opening noise):
  *                 net move in the side's direction / total up-and-down travel of the closes, 0..1
  *   clean       = strength x cleanliness; a choppy path (cleanliness < 0.2: ran up and came back) scores 0
@@ -349,8 +350,9 @@ function pathCleanliness(bars5, isBull) {
   if (!(travel > 0)) return 0;
   return Math.max(0, Math.min(1, net / travel));
 }
-function computeCleanStrength(c, isBull, { daily = null, bars5 = null } = {}) {
-  const absChg = Math.abs(Number(c.chgPct || 0));
+function computeCleanStrength(c, isBull, { daily = null, bars5 = null, movePct = null } = {}) {
+  // today's move (from the 09:20 reference) when the snapshot has it, else the % change from the previous close
+  const absChg = Math.abs(Number(Number.isFinite(movePct) ? movePct : c.chgPct || 0));
   let adr = avgDailyRangePct(daily);
   if (!(adr > 0)) adr = 2;
   const strength = absChg / Math.max(0.3, adr);

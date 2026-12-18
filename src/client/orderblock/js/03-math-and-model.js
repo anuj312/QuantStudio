@@ -718,7 +718,7 @@ function buildModel(D) {
     if (!s.bu) { if (s.side > 0) s.bu = rb < .70 ? 'LONG BUILD-UP' : 'SHORT COVERING'; else s.bu = rb < .70 ? 'SHORT BUILD-UP' : 'LONG UNWINDING'; }
     const mag = 3 + 11 * Math.min(1, Math.abs(s.c) / 3.5) + 4 * (r() - .5);
     s._oiMag = mag;
-    s.delta = Math.sign(s.c) * s.w * 12000 * (0.5 + Math.abs(s.c));
+    s.delta = (s.side || Math.sign(s.c)) * s.w * 12000 * (0.5 + Math.abs(s.c));   // by side: a Setup Score bull can be down on the day
   });
   const setOI = s => { s.oi = (s.bu === 'LONG BUILD-UP' || s.bu === 'SHORT BUILD-UP' || s.bu === 'LONG BUILDUP' || s.bu === 'SHORT BUILDUP') ? s._oiMag : -s._oiMag; };
   stocks.forEach(setOI);

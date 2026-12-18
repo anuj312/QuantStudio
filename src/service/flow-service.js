@@ -344,11 +344,27 @@ class FlowService {
         ? all.filter(c => String(c.sector || 'OTHERS').toUpperCase() === normSector)
         : all;
 
+    // Setup Score (Clean Strength, OrderBlock-style): a stock's side is the way it has moved *today* (from the
+    // close of the 09:15-09:20 candle, else the open), so a stock that gapped down and has climbed all day is a bull.
+    // Max Gains keeps the split by % change from the previous close.
+    const cleanState = this.feed?.state || null;
+    const daySetup = sort === 'SETUP_SCORE';
     const rawBulls = [];
     const rawBears = [];
     for (const c of sectorFiltered) {
       const chg = Number(c.chgPct || 0);
-      const isBull = chg > 0 || (chg === 0 && c.side !== 'BEAR');
+      let isBull = chg > 0 || (chg === 0 && c.side !== 'BEAR');
+      c.cleanBars = null; c.dayMovePct = null;
+      if (daySetup && cleanState) {
+        const bars5 = cleanState.bars(c.symbol, 5);
+        const ltp = Number(c.ltp || 0);
+        const ref = bars5.length >= 3 ? bars5[0].c : bars5.length ? bars5[0].o : 0;
+        c.cleanBars = bars5;
+        if (ref > 0 && ltp > 0) {
+          c.dayMovePct = ((ltp - ref) / ref) * 100;
+          if (c.dayMovePct !== 0) isBull = c.dayMovePct > 0;
+        }
+      }
       if (isBull) rawBulls.push(c);
       else rawBears.push(c);
     }
@@ -360,23 +376,39 @@ class FlowService {
       universeTotal: all.length,
     };
 
-    // Setup Score sort: attach each stock's Clean Strength (move vs its own 50-session daily range x how clean
-    // today's 5-minute path is) before ranking; other sorts are untouched
-    const cleanState = this.feed?.state || null;
+    // Setup Score sort: attach each stock's Clean Strength (today's move vs its own 50-session daily range x how
+    // clean today's 5-minute path is) before ranking; other sorts are untouched
     for (const list of [rawBulls, rawBears]) {
       const isBull = list === rawBulls;
       for (const c of list) {
-        if (sort !== 'SETUP_SCORE') { c.cleanStrength = null; continue; }
+        if (!daySetup) { c.cleanStrength = null; continue; }
         const st = cleanState ? cleanState.get(c.symbol) : null;
         c.cleanStrength = computeCleanStrength(c, isBull, {
           daily: st ? st.daily : null,
-          bars5: cleanState ? cleanState.bars(c.symbol, 5) : null,
+          bars5: c.cleanBars,
+          movePct: c.dayMovePct,
         });
       }
     }
 
     rawBulls.sort((a, b) => compareOrderBlockCandidates(a, b, true, sort));
     rawBears.sort((a, b) => compareOrderBlockCandidates(a, b, false, sort));
+
+    // Setup Score: a real percentile on one strength scale for the whole board (bulls +Clean Strength, bears -),
+    // like OrderBlock's p99.8 for the strongest bull and p0.2 for the strongest bear; ties share the midpoint
+    const pctOf = new Map();
+    if (daySetup) {
+      const signed = [];
+      for (const c of rawBulls) signed.push([c, c.cleanStrength ? c.cleanStrength.score : 0]);
+      for (const c of rawBears) signed.push([c, -(c.cleanStrength ? c.cleanStrength.score : 0)]);
+      const vals = signed.map(x => x[1]).sort((a, b) => a - b), N = vals.length;
+      const lowerBound = v => { let lo = 0, hi = N; while (lo < hi) { const m = (lo + hi) >> 1; if (vals[m] < v) lo = m + 1; else hi = m; } return lo; };
+      const upperBound = v => { let lo = 0, hi = N; while (lo < hi) { const m = (lo + hi) >> 1; if (vals[m] <= v) lo = m + 1; else hi = m; } return lo; };
+      for (const [c, v] of signed) {
+        const below = lowerBound(v), same = upperBound(v) - below;
+        pctOf.set(c, N ? (below + same / 2) / N : 0.5);
+      }
+    }
 
     const maxContendersPerSide = normSector !== 'ALL' ? Math.min(20, Math.max(3, rawBulls.length)) : 20;
     const maxBearContenders = normSector !== 'ALL' ? Math.min(20, Math.max(3, rawBears.length)) : 20;
@@ -403,16 +435,32 @@ class FlowService {
       }
     }
 
+    // OI label: price direction x OI direction. With Setup Score the price direction is today's move (from the
+    // 09:20 reference), as OrderBlock does: a stock up on the day but falling since the open with OI rising is
+    // SHORT BUILD-UP. The OI side is read from the feed's own label (OI up = a BUILD-UP label).
+    const dayBuildup = (c, isBull) => {
+      const base = c.buildup || (isBull ? 'LONG BUILD-UP' : 'SHORT BUILD-UP');
+      if (!daySetup || c.dayMovePct === null || !c.buildup) return base;
+      const oiUp = /BUILD-UP/.test(c.buildup), up = c.dayMovePct >= 0;
+      return up ? (oiUp ? 'LONG BUILD-UP' : 'SHORT COVERING') : (oiUp ? 'SHORT BUILD-UP' : 'LONG UNWINDING');
+    };
+
     const formatStock = (c, idx, total, isBull) => {
       const ltp = Number(c.ltp || 100);
       let chg = Number(c.chgPct || 0);
-      if (isBull && chg <= 0) chg = 0.08;
-      if (!isBull && chg >= 0) chg = -0.08;
+      // Max Gains splits by this sign, so it always agrees; with Setup Score the side is today's direction and the
+      // real % from the previous close is shown as it is (a bull can be down on the day)
+      if (!daySetup) {
+        if (isBull && chg <= 0) chg = 0.08;
+        if (!isBull && chg >= 0) chg = -0.08;
+      }
 
       const prev = Number(c.prev || ltp / (1 + chg / 100));
       const cp = Number((ltp - prev).toFixed(2));
       const frac = total > 1 ? idx / (total - 1) : 0;
-      const p = isBull
+      const p = pctOf.has(c)
+        ? Number(Math.min(0.999, Math.max(0.001, pctOf.get(c))).toFixed(4))
+        : isBull
         ? Number((0.999 - frac * 0.495).toFixed(4))
         : Number((0.001 + frac * 0.495).toFixed(4));
 
@@ -435,7 +483,7 @@ class FlowService {
         top: isTop,
         fo: true,
         w,
-        bu: c.buildup || (isBull ? 'LONG BUILD-UP' : 'SHORT BUILD-UP'),
+        bu: dayBuildup(c, isBull),
         flowSide: c.side || (isBull ? 'BULL' : 'BEAR'),
         flowAgree: dirFlow.agreeInDir,
         flowTotal: dirFlow.total,
@@ -446,7 +494,7 @@ class FlowService {
         setupScore: c.cleanStrength
           ? Math.round(Math.min(100, (c.cleanStrength.score / 2) * 100) * 0.6 + computeSetupScore(c, isBull) * 0.4)
           : computeSetupScore(c, isBull),
-        ...(c.cleanStrength ? { cs: c.cleanStrength } : {}),
+        ...(c.cleanStrength ? { cs: c.cleanStrength, dm: c.dayMovePct === null ? null : Number(c.dayMovePct.toFixed(2)) } : {}),
         obStr: Number(
           (isBull ? c.bestBullOB?.str || c.primaryOB?.str : c.bestBearOB?.str || c.primaryOB?.str) || 1.5
         ),
